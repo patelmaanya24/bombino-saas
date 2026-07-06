@@ -1,0 +1,38 @@
+version: '3.9'
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: bombino
+      POSTGRES_USER: bombino
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - '5432:5432'
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '6379:6379'
+
+  api:
+    build: ./apps/api
+    depends_on:
+      - postgres
+      - redis
+      - cutting-engine
+    environment:
+      DATABASE_URL: postgresql+asyncpg://bombino:${DB_PASSWORD:-password}@postgres/bombino
+      CUTTING_ENGINE_URL: http://cutting-engine:8001
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+    ports:
+      - '8000:8000'
+
+  cutting-engine:
+    build: ./services/cutting-engine
+    ports:
+      - '8001:8001'
+
+volumes:
+  postgres_data:

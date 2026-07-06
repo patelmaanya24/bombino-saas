@@ -1,0 +1,10 @@
+/.venv
+/tech_spec.txtnode_modules/
+__pycache__/
+*.pyc
+node_modules/
+.next/
+.env*
+node_modules/
+.next/
+.env*

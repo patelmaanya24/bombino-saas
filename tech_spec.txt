@@ -1,0 +1,1231 @@
+
+BOMBINO BELTS
+Enterprise SaaS Platform
+
+TECHNICAL SPECIFICATION DOCUMENT
+v1.0  ·  Confidential
+
+Project
+Bombino Belts — Industrial Inventory SaaS
+Prepared For
+Antigravity (AI Code Generation)
+Stack
+Next.js 14 · FastAPI · PostgreSQL · Python · Docker
+Date
+April 2026
+Classification
+Internal — Architecture Reference
+
+1. Executive Summary
+Bombino Belts is a specialty industrial manufacturer producing PTFE-coated fiberglass conveyor belts and synthetic felts for the textile industry. The existing single-file HTML prototype manages inventory, 2D roll cutting, client management, and PDF quotation generation — all persisted in localStorage.
+
+This document specifies the complete architecture to migrate and scale that prototype into a production-grade, multi-user SaaS application. The system is decomposed into five distinct layers:
+
+	•	Next.js 14 frontend with the existing Industrial/Red-Black design system
+	•	FastAPI backend with structured REST endpoints
+	•	PostgreSQL relational database with full audit logging
+	•	Python-based Cutting Stock Algorithm microservice
+	•	Claude AI Agent integration layer (Antigravity Skills) for real-time optimization assistance
+
+The architecture is fully containerized via Docker Compose and CI/CD-ready via GitHub Actions.
+
+2. System Architecture Overview
+2.1 High-Level Architecture
+The platform follows a microservices-inspired monorepo architecture with clear service boundaries:
+
+  ┌─────────────────────────────────────────────┐
+  │              CLIENT BROWSER                 │
+  │   Next.js 14 App Router + Tailwind CSS      │
+  └──────────────────┬──────────────────────────┘
+                     │ HTTPS / REST + WS
+  ┌──────────────────▼──────────────────────────┐
+  │           FASTAPI GATEWAY (port 8000)        │
+  │  /api/v1/inventory  /api/v1/orders           │
+  │  /api/v1/clients    /api/v1/bills            │
+  │  /api/v1/cuts       /api/v1/ai               │
+  └────┬──────────────────────┬─────────────────┘
+       │                      │
+  ┌────▼──────┐    ┌──────────▼────────────────┐
+  │ PostgreSQL│    │  CuttingService (Python)   │
+  │  port 5432│    │  2D Packing Algorithm      │
+  └───────────┘    │  port 8001 (internal)      │
+                   └───────────────────────────-─┘
+                            │
+               ┌────────────▼──────────────────┐
+               │     Anthropic API (Claude)    │
+               │     Antigravity Skills Layer  │
+               └───────────────────────────────┘
+
+2.2 Repository Structure
+Monorepo managed with pnpm workspaces:
+
+bombino-saas/
+├── apps/
+│   ├── web/                    # Next.js 14 frontend
+│   └── api/                    # FastAPI backend
+├── services/
+│   └── cutting-engine/         # Python cutting microservice
+├── packages/
+│   ├── ui/                     # Shared React component library
+│   └── types/                  # Shared TypeScript types
+├── infra/
+│   ├── docker-compose.yml
+│   ├── docker-compose.prod.yml
+│   └── nginx/
+├── skills/                     # Antigravity AI skill definitions
+│   └── cutting-optimizer/
+│       ├── SKILL.md
+│       └── tools.py
+├── .github/
+│   └── workflows/
+│       ├── ci.yml
+│       └── deploy.yml
+└── docs/
+    └── TECH_SPEC.md
+
+3. Frontend — Next.js 14
+3.1 Stack
+Technology
+Version
+Purpose
+Next.js
+14.x (App Router)
+React framework with SSR/SSG
+TypeScript
+5.x
+Type safety across entire codebase
+Tailwind CSS
+3.x
+Utility-first CSS with custom design tokens
+shadcn/ui
+latest
+Accessible base components
+React Query
+v5 (TanStack)
+Server-state, caching, optimistic updates
+Zustand
+4.x
+Client-side UI state (modals, tabs, visualizer)
+Recharts
+2.x
+Revenue, utilization, and analytics charts
+html2pdf.js
+0.10.x
+Client-side PDF quotation generation (ported from prototype)
+Konva.js
+9.x
+Canvas-based 2D roll visualizer (replaces raw <canvas>)
+React Hook Form
+7.x
+Form handling with Zod validation
+
+3.2 Design System — Industrial/Red-Black
+The existing aesthetic is preserved and formalized into a Tailwind config extension:
+
+// tailwind.config.ts — custom tokens
+theme: {
+  extend: {
+    colors: {
+      brand: {
+        black:  '#0a0a0a',   red:   '#cc0000',
+        redd:   '#990000',   green: '#1a7a1a',
+        yellow: '#b8860b',
+      },
+      g: { 50:'#f8f8f8', 100:'#f0f0f0', 200:'#e0e0e0',
+           300:'#c0c0c0', 500:'#808080', 700:'#404040' },
+    },
+    fontFamily: {
+      condensed: ['Barlow Condensed', 'sans-serif'],
+      body:      ['Barlow', 'sans-serif'],
+      mono:      ['Courier Prime', 'monospace'],
+    }
+  }
+}
+
+3.3 Application Routes (App Router)
+Route
+Component
+Description
+/
+LoginPage
+Auth entry with demo credential quick-fill
+/dashboard
+DashboardPage
+KPI cards: revenue, utilization, pending orders
+/inventory
+InventoryPage
+Rolls and Felts tables with visualizer trigger
+/inventory/[rollId]/visualize
+RollVisualizerPage
+Dedicated full-page 2D cut planner
+/orders
+OrdersPage
+All orders with status filtering and actions
+/orders/new
+NewOrderPage
+Order creation wizard (Roll or Felt)
+/bills
+BillsPage
+Revenue analytics + bill history
+/clients
+ClientsPage
+CRM: Roll and Felt client management
+/clients/[id]
+ClientDetailPage
+Client history, pricing, orders
+/api-docs
+ApiDocsPage
+Internal OpenAPI explorer (dev only)
+
+3.4 Key Component Architecture
+RollVisualizer Component
+The core interactive component ported from the prototype's packRollCuts() algorithm. Implemented with Konva.js for performant canvas rendering:
+
+// components/RollVisualizer/index.tsx
+interface RollVisualizerProps {
+  roll: Roll;
+  cuts: Cut[];
+  previewCut?: Partial<Cut>;
+  onPlaceCut: (cut: NewCutPayload) => void;
+}
+
+The visualizer calls the backend /api/v1/cuts/preview endpoint to render server-computed packing results. The corner-selection grid (TL/TR/BL/BR) is preserved exactly.
+QuotationGenerator Component
+The existing generateBillPDF() logic is extracted into a headless React component that renders an off-screen invoice and triggers html2pdf.js. All GST logic (intra-state CGST/SGST vs. inter-state IGST, HSN codes 701969 and 5602) is preserved and type-safe.
+
+4. Backend — FastAPI
+4.1 Stack
+Technology
+Version
+Purpose
+Python
+3.11+
+Runtime
+FastAPI
+0.110+
+Async REST API framework
+SQLAlchemy
+2.x (async)
+ORM with async session support
+Alembic
+1.x
+Database migrations
+Pydantic v2
+2.x
+Request/response schemas and validation
+asyncpg
+latest
+Async PostgreSQL driver
+python-jose
+latest
+JWT authentication
+passlib[bcrypt]
+latest
+Password hashing
+httpx
+latest
+Async HTTP client (calls CuttingService)
+celery + redis
+latest
+Background task queue (PDF generation, reports)
+
+4.2 API Endpoint Specification
+Authentication
+Method
+Path
+Description
+POST
+/api/v1/auth/login
+Email + password → JWT access + refresh tokens
+POST
+/api/v1/auth/refresh
+Refresh token → new access token
+POST
+/api/v1/auth/logout
+Invalidate refresh token
+GET
+/api/v1/auth/me
+Current user profile
+
+Inventory — Rolls
+Method
+Path
+Description
+GET
+/api/v1/rolls
+List all rolls (filter: status, company)
+POST
+/api/v1/rolls
+Create new roll
+GET
+/api/v1/rolls/{id}
+Get roll with cuts and remaining area
+PATCH
+/api/v1/rolls/{id}
+Update roll metadata or status
+DELETE
+/api/v1/rolls/{id}
+Soft-delete roll
+GET
+/api/v1/rolls/{id}/utilization
+Compute area utilization stats
+
+Inventory — Felts
+Method
+Path
+Description
+GET
+/api/v1/felts
+List all felts
+POST
+/api/v1/felts
+Create new felt
+PATCH
+/api/v1/felts/{id}
+Update units or metadata
+DELETE
+/api/v1/felts/{id}
+Soft-delete felt
+
+Cuts
+Method
+Path
+Description
+GET
+/api/v1/rolls/{id}/cuts
+All cuts for a roll
+POST
+/api/v1/cuts/preview
+Dry-run packing (returns placed positions, no DB write)
+POST
+/api/v1/cuts
+Commit cut (validates fit, creates cut + order record)
+DELETE
+/api/v1/cuts/{cutId}
+Remove cut and reclaim area
+
+Orders
+Method
+Path
+Description
+GET
+/api/v1/orders
+List orders (filter: status, type, date range, client)
+POST
+/api/v1/orders
+Create order (Roll or Felt)
+GET
+/api/v1/orders/{id}
+Order detail with cut geometry
+PATCH
+/api/v1/orders/{id}/status
+Transition status: PENDING → FULFILLED / CANCELLED
+GET
+/api/v1/orders/{id}/quotation
+Generate quotation PDF (returns blob URL)
+
+Bills & Revenue
+Method
+Path
+Description
+GET
+/api/v1/bills
+List bills (filter: type, date, client)
+GET
+/api/v1/bills/stats
+Aggregate revenue: Roll, Felt, Total, count
+GET
+/api/v1/bills/{id}/pdf
+Download individual bill PDF
+
+Clients
+Method
+Path
+Description
+GET
+/api/v1/clients
+List clients (query: type=roll|felt)
+POST
+/api/v1/clients
+Create client
+GET
+/api/v1/clients/{id}
+Client detail with order history
+PATCH
+/api/v1/clients/{id}
+Update pricing, address, GSTIN
+DELETE
+/api/v1/clients/{id}
+Soft-delete client
+
+AI Agent Endpoints
+Method
+Path
+Description
+POST
+/api/v1/ai/optimize
+Ask Claude to recommend optimal cut placement
+POST
+/api/v1/ai/suggest-client
+Ask Claude to match order to best client tier
+GET
+/api/v1/ai/scenarios
+Retrieve historical optimization scenarios for RAG
+POST
+/api/v1/ai/scenarios
+Store a completed scenario for future learning
+
+4.3 Business Logic Layer
+Critical business rules (mirroring the prototype) enforced in the service layer:
+
+	•	Roll area calculation: remaining_y = total_y - (sum(cut.y × cut.x) / roll.x)
+	•	Price formula: total_price = cut_y × cut_x × rate_per_sqm (Roll orders)
+	•	GST logic: if client.state == 'Gujarat' → CGST + SGST (split), else → IGST
+	•	HSN codes: Roll → 701969 (18% GST), Felt → 5602 (5% GST)
+	•	Packing validation: every cut commit calls CuttingService for collision detection
+	•	Order status machine: PENDING → FULFILLED (deducts inventory) or CANCELLED
+	•	Dual-company logic: Bombino (GSTIN 24AAWPP4999H1ZQ) vs TKB Impex (24AACHA8578F1ZB)
+
+
+5. Database — PostgreSQL Schema
+5.1 Core Tables
+users
+Column
+Type
+Constraints
+Notes
+id
+UUID
+PK DEFAULT gen_random_uuid()
+
+name
+VARCHAR(120)
+NOT NULL
+
+email
+VARCHAR(255)
+UNIQUE NOT NULL
+
+password_hash
+TEXT
+NOT NULL
+bcrypt
+role
+ENUM('owner','manager','staff')
+NOT NULL DEFAULT 'staff'
+
+is_active
+BOOLEAN
+DEFAULT TRUE
+Soft-disable
+created_at
+TIMESTAMPTZ
+DEFAULT NOW()
+
+
+rolls
+Column
+Type
+Constraints
+Notes
+id
+UUID
+PK
+
+code
+VARCHAR(50)
+UNIQUE NOT NULL
+e.g. BR-001
+company
+ENUM('Bombino','TKB Impex')
+NOT NULL
+
+total_y
+NUMERIC(10,3)
+NOT NULL
+Length in metres
+total_x
+NUMERIC(10,3)
+NOT NULL
+Width in metres
+status
+ENUM('ONGOING','SEAL_PACKED')
+NOT NULL DEFAULT 'ONGOING'
+
+is_deleted
+BOOLEAN
+DEFAULT FALSE
+Soft-delete
+created_by
+UUID
+FK users.id
+
+created_at
+TIMESTAMPTZ
+DEFAULT NOW()
+
+updated_at
+TIMESTAMPTZ
+DEFAULT NOW()
+
+
+cuts
+Column
+Type
+Constraints
+Notes
+id
+UUID
+PK
+
+roll_id
+UUID
+FK rolls.id NOT NULL
+
+order_id
+UUID
+FK orders.id NULLABLE
+NULL until order committed
+cut_y
+NUMERIC(10,3)
+NOT NULL
+Length of cut piece
+cut_x
+NUMERIC(10,3)
+NOT NULL
+Width of cut piece
+units
+SMALLINT
+NOT NULL DEFAULT 1
+
+corner
+ENUM('TL','TR','BL','BR')
+NOT NULL DEFAULT 'TL'
+Placement corner
+pos_x
+NUMERIC(10,3)
+NOT NULL
+Computed by CuttingService
+pos_y
+NUMERIC(10,3)
+NOT NULL
+Computed by CuttingService
+placed_at
+TIMESTAMPTZ
+DEFAULT NOW()
+
+placed_by
+UUID
+FK users.id
+
+
+felts
+Column
+Type
+Constraints
+Notes
+id
+UUID
+PK
+
+code
+VARCHAR(50)
+UNIQUE NOT NULL
+
+company
+ENUM('Bombino','TKB Impex')
+NOT NULL
+
+available_units
+INTEGER
+NOT NULL DEFAULT 0
+
+is_deleted
+BOOLEAN
+DEFAULT FALSE
+
+created_at
+TIMESTAMPTZ
+DEFAULT NOW()
+
+
+clients
+Column
+Type
+Constraints
+Notes
+id
+UUID
+PK
+
+name
+VARCHAR(150)
+NOT NULL
+
+client_type
+ENUM('roll','felt')
+NOT NULL
+
+address
+TEXT
+
+
+state
+VARCHAR(80)
+
+Used for GST routing
+gstin
+VARCHAR(20)
+
+
+rate_per_sqm
+NUMERIC(10,2)
+NULLABLE
+Roll clients only
+total_rate
+NUMERIC(10,2)
+NULLABLE
+Felt clients only
+felt_code
+VARCHAR(50)
+NULLABLE FK felts.code
+
+is_deleted
+BOOLEAN
+DEFAULT FALSE
+
+created_at
+TIMESTAMPTZ
+DEFAULT NOW()
+
+
+orders
+Column
+Type
+Constraints
+Notes
+id
+UUID
+PK
+
+order_number
+VARCHAR(30)
+UNIQUE NOT NULL
+e.g. ORD-20240001
+order_type
+ENUM('Roll','Felt')
+NOT NULL
+
+status
+ENUM('PENDING','FULFILLED','CANCELLED')
+NOT NULL DEFAULT 'PENDING'
+
+client_id
+UUID
+FK clients.id NULLABLE
+NULL for one-off clients
+customer_name
+VARCHAR(150)
+NOT NULL
+Denormalized for history
+customer_address
+TEXT
+
+
+customer_state
+VARCHAR(80)
+
+
+customer_gstin
+VARCHAR(20)
+
+
+roll_id
+UUID
+FK rolls.id NULLABLE
+
+felt_id
+UUID
+FK felts.id NULLABLE
+
+cut_y
+NUMERIC(10,3)
+NULLABLE
+
+cut_x
+NUMERIC(10,3)
+NULLABLE
+
+units
+INTEGER
+NULLABLE
+
+corner
+ENUM('TL','TR','BL','BR')
+NULLABLE
+
+rate
+NUMERIC(10,2)
+NOT NULL
+
+total_price
+NUMERIC(12,2)
+NOT NULL
+Pre-tax taxable amount
+company
+ENUM('Bombino','TKB Impex')
+NOT NULL
+
+created_by
+UUID
+FK users.id
+
+created_at
+TIMESTAMPTZ
+DEFAULT NOW()
+
+fulfilled_at
+TIMESTAMPTZ
+NULLABLE
+
+
+optimization_scenarios (for AI RAG)
+Column
+Type
+Constraints
+Notes
+id
+UUID
+PK
+
+roll_total_y
+NUMERIC(10,3)
+NOT NULL
+Roll dimensions at time of cut
+roll_total_x
+NUMERIC(10,3)
+NOT NULL
+
+existing_cuts_json
+JSONB
+NOT NULL
+Snapshot of cuts before placement
+requested_cut_y
+NUMERIC(10,3)
+NOT NULL
+
+requested_cut_x
+NUMERIC(10,3)
+NOT NULL
+
+requested_units
+SMALLINT
+NOT NULL
+
+corner_chosen
+ENUM('TL','TR','BL','BR')
+NOT NULL
+
+waste_pct_before
+NUMERIC(5,2)
+
+Waste % before this cut
+waste_pct_after
+NUMERIC(5,2)
+
+Waste % after this cut
+ai_suggestion_json
+JSONB
+
+Claude's raw suggestion if consulted
+outcome
+ENUM('ACCEPTED','REJECTED','MODIFIED')
+NOT NULL
+Did operator accept AI advice?
+notes
+TEXT
+
+Operator freetext
+created_at
+TIMESTAMPTZ
+DEFAULT NOW()
+
+
+5.2 Indexes
+	•	rolls: idx_rolls_status, idx_rolls_company
+	•	cuts: idx_cuts_roll_id, idx_cuts_order_id
+	•	orders: idx_orders_status, idx_orders_client_id, idx_orders_created_at
+	•	optimization_scenarios: idx_scenarios_roll_dims (roll_total_y, roll_total_x), idx_scenarios_waste_after
+	•	clients: idx_clients_type, idx_clients_state
+
+5.3 Migrations
+Managed via Alembic. Migration files are auto-generated but committed to version control. Rollback targets are defined for every migration.
+
+
+6. Cutting Stock Algorithm Service
+6.1 Service Architecture
+The 2D packing logic is extracted from the prototype's packRollCuts() JavaScript function and re-implemented as a standalone Python FastAPI microservice. It runs on port 8001 and is accessible only within the Docker network (not exposed to the public internet).
+
+6.2 Algorithm: Maximal Rectangles (MAXRECTS)
+The prototype implements a Guillotine-free MAXRECTS variant with corner-affinity scoring. The Python implementation preserves the exact algorithm to ensure identical results:
+
+# services/cutting-engine/algorithms/maxrects.py
+
+@dataclass
+class Rect:
+    x: float; y: float; w: float; h: float
+
+@dataclass
+class Cut:
+    cut_y: float; cut_x: float
+    corner: Literal['TL','TR','BL','BR'] = 'TL'
+    units: int = 1
+
+def pack_roll_cuts(
+    total_y: float,
+    total_x: float,
+    cuts: list[Cut]
+) -> PackingResult:
+    placed: list[PlacedCut] = []
+    free_rects: list[Rect] = [Rect(0, 0, total_x, total_y)]
+    EPS = 1e-5
+    ...
+
+The corner-affinity scoring function is preserved exactly — a Manhattan distance score is computed for each free rectangle relative to the requested corner, enabling the same visual behaviour seen in the prototype.
+
+6.3 Service Endpoints
+Method
+Path
+Description
+POST
+/pack/preview
+Dry-run: returns placed positions and free rects
+POST
+/pack/validate
+Boolean: can N units of (y×x) fit given existing cuts?
+POST
+/pack/optimize
+Returns top-3 corner recommendations by waste minimization
+GET
+/health
+Liveness probe
+
+6.4 Preview Response Schema
+// POST /pack/preview — Response
+{
+  "placed": [
+    {
+      "cut_id": "uuid | temp",
+      "pos_x": 0.0, "pos_y": 0.0,
+      "width": 1.5, "height": 2.0,
+      "fits": true,
+      "corner": "TL"
+    }
+  ],
+  "free_rects": [...],
+  "utilization_pct": 72.4,
+  "waste_area": 3.21
+}
+
+7. Antigravity Skills — AI Agent Integration
+7.1 Skill Architecture
+The Antigravity skill system enables Claude to reason over historical cutting scenarios stored in the optimization_scenarios table. The skill follows the standard SKILL.md contract and exposes three tools to Claude.
+
+7.2 SKILL.md Definition
+---
+name: cutting-optimizer
+description: >
+  Use this skill when the user asks for help placing a cut on a roll, wants
+  to minimize waste, needs corner placement recommendations, or asks questions
+  like 'where should I cut this?' or 'what's the best way to fit this order?'
+  The skill retrieves similar historical scenarios from the Bombino database
+  and uses them to make data-driven placement recommendations.
+triggers:
+  - optimize cut
+  - minimize waste
+  - best corner
+  - fit [dimensions] on roll
+  - placement recommendation
+  - roll has [X]m remaining
+---
+
+7.3 Tool Definitions
+Tool 1: search_historical_scenarios
+Queries the optimization_scenarios table using similarity matching on roll dimensions and cut geometry. Returns the top 10 most similar past scenarios with their outcomes.
+
+async def search_historical_scenarios(
+    roll_y: float,
+    roll_x: float,
+    cut_y: float,
+    cut_x: float,
+    limit: int = 10
+) -> list[Scenario]:
+    # Uses normalized Euclidean distance on (roll_y, roll_x, cut_y, cut_x)
+    # Weighted: roll dims 40%, cut dims 60%
+    # Filters: outcome != 'REJECTED' (only accepted/modified patterns)
+
+Tool 2: run_packing_simulation
+Calls the CuttingService to simulate all four corner placements (TL, TR, BL, BR) and returns waste percentages for each, enabling Claude to make a quantified recommendation.
+
+async def run_packing_simulation(
+    roll_id: str,
+    cut_y: float,
+    cut_x: float,
+    units: int = 1
+) -> dict[Corner, SimulationResult]:
+    # Returns {TL: {fits, waste_pct, utilization}, TR: ..., BL: ..., BR: ...}
+
+Tool 3: get_roll_context
+Fetches the complete context for a roll: total dimensions, all existing cuts with positions, current utilization %, and pending orders that reference this roll.
+
+async def get_roll_context(roll_id: str) -> RollContext:
+    # Returns roll metadata + cuts[] + utilization_pct + pending_orders[]
+
+7.4 Example Agent Interaction
+User prompt to Antigravity:
+
+"Roll BR-001 is 100m × 1.9m with 3 existing cuts.
+ Customer wants 8m × 1.5m. Where should I cut?"
+
+Claude's internal reasoning chain:
+
+1. get_roll_context(roll_id='br-001')
+   → remaining: 62.3m, 3 cuts placed, utilization: 37.7%
+
+2. search_historical_scenarios(100, 1.9, 8, 1.5)
+   → 7 similar scenarios: TL chosen 5x, TR chosen 2x
+   → avg waste reduction when TL: 3.2% better than TR
+
+3. run_packing_simulation('br-001', 8, 1.5)
+   → TL: fits=true, waste=28.1%
+   → TR: fits=true, waste=31.4%
+   → BL: fits=true, waste=28.1%
+   → BR: fits=false
+
+4. Claude response:
+   'Based on 7 similar historical cuts on 100m rolls, TL is
+    recommended. It matches BL in waste (28.1%) but historical
+    patterns show TL leaves a more usable rectangular remnant
+    for future 2m+ cuts. Avoid BR — it will not fit.'
+
+7.5 RAG Strategy — The 100+ Scenario Database
+As operators use the system, every cut placement (with outcome) is automatically stored in optimization_scenarios. This creates a continuously improving knowledge base:
+
+	•	Similarity search is performed on normalized (roll_y/roll_x, cut_y/cut_x) ratios to handle different absolute roll sizes
+	•	Scenarios with outcome='ACCEPTED' are weighted 1.0; outcome='MODIFIED' are weighted 0.7
+	•	The search_historical_scenarios tool returns scenarios with their ai_suggestion_json so Claude can see when its own past recommendations were overridden
+	•	A confidence score is returned based on: number of similar scenarios found + standard deviation of corner choices
+	•	At 100+ scenarios, the system has enough signal to confidently recommend corners and predict waste within ±2%
+
+
+8. Deployment — Docker & CI/CD
+8.1 Docker Compose (Development)
+# infra/docker-compose.yml
+version: '3.9'
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: bombino
+      POSTGRES_USER: bombino
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    ports: ['5432:5432']
+
+  redis:
+    image: redis:7-alpine
+    ports: ['6379:6379']
+
+  api:
+    build: ./apps/api
+    depends_on: [postgres, redis, cutting-engine]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://bombino:...@postgres/bombino
+      CUTTING_ENGINE_URL: http://cutting-engine:8001
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+    ports: ['8000:8000']
+
+  cutting-engine:
+    build: ./services/cutting-engine
+    ports: ['8001:8001']
+    # NOT exposed externally — internal network only
+
+  web:
+    build: ./apps/web
+    depends_on: [api]
+    environment:
+      NEXT_PUBLIC_API_URL: http://api:8000
+    ports: ['3000:3000']
+
+8.2 Production Architecture
+Layer
+Technology
+Notes
+Reverse Proxy
+Nginx (container)
+TLS termination, rate limiting, cache headers
+Frontend
+Next.js on Vercel or Docker
+Static export or containerized SSR
+API
+FastAPI on Fly.io or ECS
+Horizontally scalable, 2+ replicas
+Cutting Engine
+FastAPI on Fly.io (private)
+Single replica, no public exposure
+Database
+Supabase or RDS PostgreSQL
+Managed with automated backups
+Cache/Queue
+Redis on Upstash or ElastiCache
+Celery broker + result backend
+File Storage
+AWS S3 or Cloudflare R2
+Generated PDF quotation storage
+Secrets
+AWS Secrets Manager / Doppler
+ANTHROPIC_API_KEY, DB_PASSWORD, JWT_SECRET
+
+8.3 CI/CD — GitHub Actions
+ci.yml (on every PR)
+	•	Lint: ruff (Python) + ESLint (TypeScript)
+	•	Type-check: mypy (Python) + tsc --noEmit (TypeScript)
+	•	Unit tests: pytest (backend) + vitest (frontend)
+	•	Integration tests: docker-compose up + API contract tests
+	•	Security: Trivy container scan + pip-audit
+
+deploy.yml (on merge to main)
+	•	Build and push Docker images to GitHub Container Registry (GHCR)
+	•	Run Alembic migrations against production DB (with rollback on failure)
+	•	Deploy API to target platform via CLI (fly deploy / ecs update-service)
+	•	Deploy web to Vercel via vercel --prod
+	•	Smoke test: ping /health on all services
+	•	Notify Slack on success or failure
+
+
+9. Master Instruction Prompt for Antigravity
+  COPY THIS ENTIRE SECTION AND PASTE IT AS YOUR FIRST MESSAGE TO ANTIGRAVITY
+
+━━━━━━━━━━━━━━━━━━━━━━ MASTER INSTRUCTION PROMPT BEGIN ━━━━━━━━━━━━━━━━━━━━━━
+
+You are Antigravity, an expert full-stack engineering AI. Your task is to generate the complete codebase for 'Bombino Belts' — an enterprise industrial inventory SaaS platform. Build the entire repository from scratch in a single pass, generating every file in the exact structure below.
+
+═══════════════════════════════════════════════════════════════
+CONTEXT: THE ORIGINAL PROTOTYPE
+═══════════════════════════════════════════════════════════════
+
+The system manages two product types for an Indian industrial manufacturer:
+	•	ROLLS: PTFE-coated fiberglass fabric belts. Each roll has a total Y (length) × X (width) in metres. Cuts are placed on the roll using a 2D packing algorithm. Customers buy rectangular cuts of a roll; price = cut_y × cut_x × rate_per_sqm. GST: 18%, HSN 701969.
+	•	FELTS: Synthetic felt for sanforising machines. Sold in discrete units. Price is a fixed total rate. GST: 5%, HSN 5602.
+	•	Two trading companies: 'Bombino' (GSTIN: 24AAWPP4999H1ZQ, HDFC Bank) and 'TKB Impex' (GSTIN: 24AACHA8578F1ZB, YES Bank). The company is determined by which roll/felt is being ordered.
+	•	GST routing: if client.state == 'Gujarat' → CGST + SGST (split equally). All other states → IGST only.
+	•	The 2D packing algorithm: MAXRECTS with corner-affinity scoring. Cuts specify a preferred corner (TL/TR/BL/BR). The algorithm sorts free rectangles by a score: score = abs(corner_deviation_x) * 1000000 + abs(corner_deviation_y).
+
+═══════════════════════════════════════════════════════════════
+REQUIRED REPOSITORY STRUCTURE
+═══════════════════════════════════════════════════════════════
+
+Generate every file listed below with complete, production-quality code. Do not use placeholders or TODOs for critical logic.
+
+bombino-saas/
+├── apps/
+│   ├── web/                         # Next.js 14 App Router
+│   │   ├── app/
+│   │   │   ├── layout.tsx
+│   │   │   ├── page.tsx             # Login redirect
+│   │   │   ├── (auth)/login/page.tsx
+│   │   │   ├── (app)/layout.tsx     # Auth-protected layout
+│   │   │   ├── (app)/dashboard/page.tsx
+│   │   │   ├── (app)/inventory/page.tsx
+│   │   │   ├── (app)/inventory/[rollId]/visualize/page.tsx
+│   │   │   ├── (app)/orders/page.tsx
+│   │   │   ├── (app)/orders/new/page.tsx
+│   │   │   ├── (app)/bills/page.tsx
+│   │   │   └── (app)/clients/page.tsx
+│   │   ├── components/
+│   │   │   ├── ui/                  # shadcn base wrappers
+│   │   │   ├── RollVisualizer/
+│   │   │   │   ├── index.tsx        # Konva canvas component
+│   │   │   │   ├── CornerPicker.tsx # TL/TR/BL/BR selector
+│   │   │   │   └── CutsList.tsx
+│   │   │   ├── QuotationGenerator/
+│   │   │   │   ├── index.tsx        # Headless PDF trigger
+│   │   │   │   └── InvoiceTemplate.tsx
+│   │   │   ├── OrderModal/
+│   │   │   │   ├── index.tsx
+│   │   │   │   ├── RollOrderForm.tsx
+│   │   │   │   └── FeltOrderForm.tsx
+│   │   │   ├── AddInventoryModal.tsx
+│   │   │   ├── ClientModal.tsx
+│   │   │   ├── AppHeader.tsx
+│   │   │   ├── AppNav.tsx
+│   │   │   └── AIAssistPanel.tsx    # Antigravity chat panel
+│   │   ├── hooks/
+│   │   │   ├── useRolls.ts
+│   │   │   ├── useFelts.ts
+│   │   │   ├── useOrders.ts
+│   │   │   ├── useClients.ts
+│   │   │   └── useAIOptimizer.ts
+│   │   ├── lib/
+│   │   │   ├── api.ts               # Typed fetch wrapper
+│   │   │   ├── gst.ts               # GST calculation logic
+│   │   │   └── numberToWords.ts     # Indian currency words
+│   │   ├── tailwind.config.ts
+│   │   ├── next.config.ts
+│   │   └── package.json
+│   │
+│   └── api/                         # FastAPI backend
+│       ├── main.py
+│       ├── config.py
+│       ├── database.py
+│       ├── models/
+│       │   ├── __init__.py
+│       │   ├── user.py
+│       │   ├── roll.py
+│       │   ├── felt.py
+│       │   ├── cut.py
+│       │   ├── order.py
+│       │   ├── client.py
+│       │   └── scenario.py
+│       ├── schemas/
+│       │   ├── roll.py
+│       │   ├── order.py
+│       │   ├── cut.py
+│       │   ├── client.py
+│       │   └── ai.py
+│       ├── routers/
+│       │   ├── auth.py
+│       │   ├── rolls.py
+│       │   ├── felts.py
+│       │   ├── cuts.py
+│       │   ├── orders.py
+│       │   ├── bills.py
+│       │   ├── clients.py
+│       │   └── ai.py
+│       ├── services/
+│       │   ├── cutting_client.py    # httpx client for CuttingService
+│       │   ├── gst_service.py
+│       │   ├── pdf_service.py       # Celery task
+│       │   └── ai_service.py        # Anthropic SDK calls
+│       ├── migrations/
+│       │   ├── env.py
+│       │   └── versions/
+│       │       └── 0001_initial.py
+│       ├── tests/
+│       │   ├── test_rolls.py
+│       │   ├── test_cuts.py
+│       │   ├── test_orders.py
+│       │   └── test_gst.py
+│       ├── Dockerfile
+│       └── requirements.txt
+│
+├── services/
+│   └── cutting-engine/
+│       ├── main.py
+│       ├── algorithms/
+│       │   └── maxrects.py
+│       ├── schemas.py
+│       ├── tests/
+│       │   └── test_maxrects.py
+│       ├── Dockerfile
+│       └── requirements.txt
+│
+├── skills/
+│   └── cutting-optimizer/
+│       ├── SKILL.md
+│       └── tools.py
+│
+├── infra/
+│   ├── docker-compose.yml
+│   ├── docker-compose.prod.yml
+│   └── nginx/nginx.conf
+│
+└── .github/
+    └── workflows/
+        ├── ci.yml
+        └── deploy.yml
+
+═══════════════════════════════════════════════════════════════
+CRITICAL IMPLEMENTATION REQUIREMENTS
+═══════════════════════════════════════════════════════════════
+
+ALGORITHM (maxrects.py) — This must be exact:
+	•	Port the JavaScript packRollCuts() function verbatim to Python. The scoring formula is: score = max(0, corner_deviation_x) * 1000000 + max(0, corner_deviation_y)
+	•	The function accepts: total_y (float), total_x (float), cuts (list of {cut_y, cut_x, corner, units})
+	•	It returns: placed (list with cx, cy, w, h, fits bool) and free_rects
+	•	EPS = 1e-5 for all floating point comparisons
+	•	Sub-rectangle pruning: after splitting, remove any free rect that is fully contained within another
+
+FRONTEND DESIGN — Preserve these exact tokens:
+	•	Font family: 'Barlow Condensed' for headings/labels, 'Barlow' for body, 'Courier Prime' for monospace/code values
+	•	Colors: --black #0a0a0a, --red #cc0000, --redd #990000, --g50 through --g700 as defined
+	•	Nav tabs use border-bottom: 3px solid #cc0000 when active
+	•	All modals use 55% black backdrop overlay
+	•	Floating Action Button (FAB) is red (#cc0000), 56×56px, bottom-right fixed
+	•	Roll visualizer background is #0a0a0a (black), controls panel is #1a1a1a
+
+GST LOGIC (gst.ts and gst_service.py) — Exact rules:
+	•	Roll orders: HSN 701969, base GST 18%. Felt orders: HSN 5602, base GST 5%.
+	•	Intra-state (Gujarat): CGST = base/2, SGST = base/2, IGST = 0
+	•	Inter-state (all others): CGST = 0, SGST = 0, IGST = base
+	•	Grand total = round(taxable_amount + total_tax) to nearest integer
+	•	numberToWords() must handle Indian number system: Crore, Lakh, Thousand
+
+QUOTATION PDF — Match the prototype template:
+	•	Bombino header: logo + contact block (Phone: 91-81600 37662, etc.)
+	•	TKB Impex header: text-only logo + different contact
+	•	Two-column layout: client address left, quotation meta right
+	•	Line item table with: Sr No, Description, HSN/SAC, Qty, Unit, Rate, Disc, CGST, SGST, IGST, Amount
+	•	Tax breakdown table below + words amount + grand total
+	•	Footer: bank details left, signature right
+
+AI SKILL (skills/cutting-optimizer/) — Three tools:
+	•	search_historical_scenarios: query optimization_scenarios table by normalized distance
+	•	run_packing_simulation: calls CuttingService /pack/preview for all 4 corners
+	•	get_roll_context: returns roll + all cuts + utilization % + pending orders
+	•	SKILL.md must describe triggers for: 'optimize cut', 'minimize waste', 'best corner for [dims]', 'where should I cut'
+
+AUTHENTICATION:
+	•	JWT with access_token (15min) + refresh_token (7d, stored in HttpOnly cookie)
+	•	Three roles: owner, manager, staff. Owner sees all data; manager/staff are scoped to their actions
+	•	Login page replicates prototype: split card with brand left, form right. Demo credentials still work.
+
+DATABASE SEED DATA — Include a seed.py script that creates:
+	•	3 demo rolls matching prototype defaults (BR-001, TR-002, TEST-001)
+	•	1 felt (FLT-001) with 10 units
+	•	5 roll clients and 5 felt clients matching prototype demo data exactly
+	•	2 users: pankil@bombinobelts.com (role: owner) and john@bombinobelts.com (role: manager)
+
+ERROR HANDLING:
+	•	All API errors return RFC 7807 Problem Details JSON: {type, title, status, detail, instance}
+	•	CuttingService unavailability: FastAPI returns 503 with retry-after header
+	•	Optimistic UI updates on frontend: React Query's onMutate/onError/onSettled pattern
+	•	Cut placement conflict: 409 Conflict with details of which existing cuts block the placement
+
+TESTING:
+	•	test_maxrects.py: test 15+ packing scenarios including edge cases (full roll, single pixel overlap, corner conflicts)
+	•	test_gst.py: test all GST combinations (intra/inter × Roll/Felt) with known totals
+	•	test_cuts.py: test placement validation, conflict detection, and area recalculation
+	•	Frontend: Vitest unit tests for gst.ts and numberToWords.ts
+
+━━━━━━━━━━━━━━━━━━━━━━━ MASTER INSTRUCTION PROMPT END ━━━━━━━━━━━━━━━━━━━━━━━
+
+10. Security & Compliance
+10.1 Authentication & Authorization
+	•	JWT RS256 signing (asymmetric keys, not HS256)
+	•	Refresh tokens stored in HttpOnly, Secure, SameSite=Strict cookies
+	•	RBAC: owner > manager > staff; all endpoints annotated with minimum required role
+	•	Rate limiting: 100 req/min per IP on auth endpoints, 1000 req/min per JWT on API
+
+10.2 Data Protection
+	•	All DB connections use TLS (asyncpg sslmode=require in production)
+	•	GSTIN and bank details encrypted at rest using pgcrypto
+	•	PDF quotations stored in S3 with pre-signed URLs (15min expiry)
+	•	Audit log: all write operations logged with user_id, timestamp, before/after JSON
+
+10.3 API Security
+	•	CORS: whitelist frontend origin only
+	•	Helmet equivalent headers via FastAPI middleware
+	•	SQL injection: SQLAlchemy ORM only, no raw SQL except Alembic migrations
+	•	Input validation: Pydantic v2 strict mode on all request schemas
+

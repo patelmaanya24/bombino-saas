@@ -1,0 +1,3934 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bombino Belts - Inventory Management</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800;900&family=Barlow:wght@300;400;500;600&family=Courier+Prime:wght@400;700&display=swap');
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0
+    }
+
+    :root {
+      --black: #0a0a0a;
+      --white: #fff;
+      --g50: #f8f8f8;
+      --g100: #f0f0f0;
+      --g200: #e0e0e0;
+      --g300: #c0c0c0;
+      --g500: #808080;
+      --g700: #404040;
+      --red: #cc0000;
+      --redd: #990000;
+      --green: #1a7a1a;
+      --yellow: #b8860b
+    }
+
+    body {
+      font-family: 'Barlow', sans-serif;
+      background: var(--g100);
+      color: var(--black);
+      min-height: 100vh
+    }
+
+    #loginPage {
+      display: flex;
+      min-height: 100vh;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--g100);
+      background-image: radial-gradient(var(--g200) 1.5px, transparent 1.5px);
+      background-size: 24px 24px;
+      padding: 30px
+    }
+
+    .login-card {
+      background: var(--white);
+      width: 100%;
+      max-width: 920px;
+      min-height: 500px;
+      border-radius: 16px;
+      box-shadow: 0 12px 48px rgba(0, 0, 0, 0.08);
+      display: flex;
+      overflow: hidden;
+      border: 1px solid var(--white)
+    }
+
+    .login-card-left {
+      flex: 1;
+      background: var(--g50);
+      padding: 60px 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      border-right: 1px solid var(--g200)
+    }
+
+    .login-card-right {
+      flex: 1;
+      padding: 60px 60px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      background: var(--white)
+    }
+
+    .ll-logo {
+      margin-bottom: 24px
+    }
+
+    .ll-logo img {
+      width: 110px;
+      height: 110px;
+      object-fit: contain;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05)
+    }
+
+    .ll-brand {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 900;
+      font-size: 46px;
+      line-height: 1;
+      color: var(--black);
+      text-transform: uppercase;
+      letter-spacing: -1px;
+      margin-bottom: 12px
+    }
+
+    .ll-brand span {
+      color: var(--red)
+    }
+
+    .login-sub {
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--g500);
+      font-family: 'Courier Prime', monospace;
+      margin-bottom: 0
+    }
+
+    .fl {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--g700);
+      display: block;
+      margin-bottom: 10px;
+      text-align: left;
+      width: 100%
+    }
+
+    .fi {
+      width: 100%;
+      padding: 16px 18px;
+      border: 1.5px solid var(--g200);
+      border-radius: 8px;
+      font-family: 'Barlow', sans-serif;
+      font-size: 16px;
+      outline: none;
+      background: var(--white);
+      color: var(--black);
+      margin-bottom: 28px;
+      transition: all .2s;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.02)
+    }
+
+    .fi:focus {
+      border-color: var(--black);
+      box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.05)
+    }
+
+    .login-btn {
+      width: 100%;
+      padding: 18px;
+      background: var(--black);
+      color: var(--white);
+      border: none;
+      border-radius: 8px;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background .2s;
+      margin-bottom: 34px
+    }
+
+    .login-btn:hover {
+      background: var(--g700)
+    }
+
+    .demo-box {
+      width: 100%;
+      background: var(--g50);
+      border: 1px solid var(--g200);
+      border-radius: 8px;
+      padding: 22px;
+      font-size: 13px;
+      color: var(--g700);
+      text-align: left
+    }
+
+    .demo-box strong {
+      display: block;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+      color: var(--g500)
+    }
+
+    .demo-item {
+      cursor: pointer;
+      padding: 5px 0;
+      transition: color .15s
+    }
+
+    .demo-item:hover {
+      color: var(--black);
+      text-decoration: underline
+    }
+
+    #appPage {
+      display: none
+    }
+
+    .app-header {
+      background: var(--white);
+      border-bottom: 2.5px solid var(--black);
+      padding: 0 40px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 50
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 14px
+    }
+
+    .header-logo {
+      width: 36px;
+      height: 36px;
+      object-fit: contain;
+      border-radius: 4px
+    }
+
+    .app-brand {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 900;
+      font-size: 26px;
+      letter-spacing: 3px;
+      text-transform: uppercase
+    }
+
+    .app-user {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      border-left: 1px solid var(--g200);
+      padding-left: 16px
+    }
+
+    .user-name {
+      font-weight: 600;
+      font-size: 15px;
+      letter-spacing: 0.05em
+    }
+
+    .user-role {
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--g500)
+    }
+
+    .logout-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 20px;
+      color: var(--g500);
+      padding: 4px;
+      transition: color .15s
+    }
+
+    .logout-btn:hover {
+      color: var(--black)
+    }
+
+    .app-nav {
+      background: var(--white);
+      border-bottom: 1px solid var(--g200);
+      padding: 0 40px;
+      display: flex;
+      gap: 0
+    }
+
+    .nav-tab {
+      padding: 14px 20px;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--g500);
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      transition: all .18s;
+      margin-bottom: -1px
+    }
+
+    .nav-tab:hover {
+      color: var(--black)
+    }
+
+    .nav-tab.active {
+      color: var(--black);
+      border-bottom-color: var(--red)
+    }
+
+    .app-content {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 32px 40px
+    }
+
+    .sec {
+      background: var(--white);
+      border: 1px solid var(--g200);
+      margin-bottom: 28px
+    }
+
+    .sec-head {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 800;
+      font-size: 22px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      padding: 18px 24px 14px;
+      border-bottom: 1px solid var(--g200);
+      display: flex;
+      align-items: center;
+      justify-content: space-between
+    }
+
+    .tbl {
+      width: 100%;
+      border-collapse: collapse
+    }
+
+    .tbl th {
+      padding: 11px 20px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--g500);
+      text-align: left;
+      border-bottom: 1px solid var(--g200);
+      background: var(--g50)
+    }
+
+    .tbl td {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--g100);
+      font-size: 13.5px;
+      vertical-align: middle
+    }
+
+    .tbl tr:last-child td {
+      border-bottom: none
+    }
+
+    .tbl tr:hover td {
+      background: var(--g50)
+    }
+
+    .empty-td {
+      padding: 32px 24px !important;
+      color: var(--g500);
+      font-size: 13px;
+      text-align: center
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase
+    }
+
+    .badge-ongoing {
+      background: var(--black);
+      color: var(--white)
+    }
+
+    .badge-sealed {
+      background: transparent;
+      color: var(--black);
+      border: 1px dashed var(--g500)
+    }
+
+    .badge-pending {
+      background: #fff3cd;
+      color: #856404;
+      border: 1px solid #ffc107
+    }
+
+    .badge-fulfilled {
+      background: #d4edda;
+      color: #155724;
+      border: 1px solid #28a745
+    }
+
+    .badge-cancelled {
+      background: #f8d7da;
+      color: #721c24;
+      border: 1px solid #dc3545
+    }
+
+    .badge-reversed {
+      background: #e8e8e8;
+      color: #555;
+      border: 1px solid #aaa
+    }
+
+    .btn-reverse {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      background: transparent;
+      border: 1px solid #b8860b;
+      color: #b8860b;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all .15s;
+      white-space: nowrap
+    }
+    .btn-reverse:hover {
+      background: #b8860b;
+      color: #fff
+    }
+
+    /* Usage indicator dots */
+    .usage-dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      margin-left: 6px;
+      vertical-align: middle;
+      flex-shrink: 0
+    }
+    .usage-dot.active { background: #22c55e }
+    .usage-dot.used   { background: #ef4444 }
+
+    /* Lot group header row */
+    .lot-header-row td {
+      background: var(--g50);
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 800;
+      font-size: 12px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--g700);
+      padding: 8px 20px;
+      border-bottom: 1px solid var(--g200);
+      border-top: 2px solid var(--g200)
+    }
+    .lot-header-row:hover td { background: var(--g50) }
+
+    /* Inventory filter bar */
+    .inv-filter-bar {
+      background: var(--white);
+      border: 1px solid var(--g200);
+      padding: 14px 20px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center
+    }
+    .inv-filter-bar label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap
+    }
+    .inv-filter-bar .filter-sep {
+      width: 1px; height: 24px;
+      background: var(--g200)
+    }
+    .inv-filter-bar select {
+      padding: 5px 10px;
+      border: 1.5px solid var(--g200);
+      font-family: 'Barlow', sans-serif;
+      font-size: 13px;
+      background: var(--white);
+      cursor: pointer;
+      outline: none
+    }
+    .inv-filter-bar select:focus { border-color: var(--black) }
+
+    /* Lot item table */
+    .lot-items-tbl { width: 100%; border-collapse: collapse; font-size: 13px }
+    .lot-items-tbl th { background: var(--g50); padding: 8px 10px; text-align: left; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--g500); border-bottom: 1px solid var(--g200) }
+    .lot-items-tbl td { padding: 7px 10px; border-bottom: 1px solid var(--g100) }
+    .lot-items-tbl input { width: 100%; padding: 6px 8px; border: 1.5px solid var(--g200); font-size: 13px; outline: none; font-family: 'Barlow', sans-serif }
+    .lot-items-tbl input:focus { border-color: var(--black) }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      border: none;
+      cursor: pointer;
+      transition: all .18s;
+      white-space: nowrap
+    }
+
+    .btn-black {
+      background: var(--black);
+      color: var(--white)
+    }
+
+    .btn-black:hover {
+      background: var(--g700)
+    }
+
+    .btn-red {
+      background: var(--red);
+      color: var(--white)
+    }
+
+    .btn-red:hover {
+      background: var(--redd)
+    }
+
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--g300);
+      color: var(--g700)
+    }
+
+    .btn-outline:hover {
+      border-color: var(--black);
+      color: var(--black)
+    }
+
+    .btn-danger {
+      background: transparent;
+      border: none;
+      color: var(--red);
+      font-size: 15px;
+      padding: 4px 8px;
+      cursor: pointer
+    }
+
+    .btn-danger:hover {
+      opacity: .6
+    }
+
+    .btn-eye {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--g500);
+      font-size: 17px;
+      padding: 4px 8px;
+      transition: color .15s
+    }
+
+    .btn-eye:hover {
+      color: var(--black)
+    }
+
+    .btn-order {
+      background: var(--black);
+      color: var(--white);
+      border: none;
+      padding: 5px 12px;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      cursor: pointer
+    }
+
+    .btn-order:hover {
+      background: var(--red)
+    }
+
+    .fab-wrap {
+      position: fixed;
+      bottom: 32px;
+      right: 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: flex-end;
+      z-index: 40
+    }
+
+    .fab-menu {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      align-items: flex-end
+    }
+
+    .fab-opt {
+      padding: 10px 18px;
+      background: var(--black);
+      color: var(--white);
+      border: none;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, .25)
+    }
+
+    .fab-opt:hover {
+      background: var(--red)
+    }
+
+    .fab {
+      width: 56px;
+      height: 56px;
+      background: var(--red);
+      color: white;
+      border: none;
+      font-size: 28px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, .3);
+      z-index: 40;
+      transition: background .15s;
+      font-weight: 300;
+      line-height: 1
+    }
+
+    .fab:hover {
+      background: var(--redd)
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, .55);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px
+    }
+
+    .overlay.open {
+      display: flex
+    }
+
+    .modal {
+      background: var(--white);
+      width: 100%;
+      max-width: 640px;
+      max-height: 94vh;
+      overflow-y: auto
+    }
+
+    .modal-wide {
+      max-width: 1060px !important
+    }
+
+    .modal-head {
+      padding: 20px 24px 16px;
+      border-bottom: 1px solid var(--g200);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between
+    }
+
+    .modal-title {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 800;
+      font-size: 26px;
+      letter-spacing: 2px;
+      text-transform: uppercase
+    }
+
+    .modal-sub {
+      font-family: 'Courier Prime', monospace;
+      font-size: 12px;
+      color: var(--g500);
+      margin-top: 2px
+    }
+
+    .modal-x {
+      background: none;
+      border: none;
+      font-size: 22px;
+      cursor: pointer;
+      color: var(--g500);
+      padding: 0;
+      line-height: 1
+    }
+
+    .modal-x:hover {
+      color: var(--black)
+    }
+
+    .modal-body {
+      padding: 22px 24px
+    }
+
+    .modal-foot {
+      padding: 14px 24px;
+      border-top: 1px solid var(--g200);
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px
+    }
+
+    .fg {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px
+    }
+
+    .fg1 {
+      grid-column: 1/-1
+    }
+
+    .fgrp {
+      display: flex;
+      flex-direction: column;
+      gap: 5px
+    }
+
+    .flbl {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--g700)
+    }
+
+    .finp,
+    .fsel {
+      padding: 11px 13px;
+      border: 1.5px solid var(--g200);
+      font-family: 'Barlow', sans-serif;
+      font-size: 14px;
+      outline: none;
+      background: var(--white);
+      color: var(--black);
+      transition: border-color .2s;
+      width: 100%;
+      appearance: none
+    }
+
+    .finp:focus,
+    .fsel:focus {
+      border-color: var(--black)
+    }
+
+    .btn-cancel {
+      padding: 11px 24px;
+      background: transparent;
+      border: 1px solid var(--g300);
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: .15em;
+      text-transform: uppercase;
+      cursor: pointer
+    }
+
+    .btn-cancel:hover {
+      border-color: var(--black)
+    }
+
+    .btn-confirm {
+      padding: 11px 24px;
+      background: var(--black);
+      color: var(--white);
+      border: none;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: .15em;
+      text-transform: uppercase;
+      cursor: pointer
+    }
+
+    .btn-confirm:hover {
+      background: var(--g700)
+    }
+
+    .err-box {
+      display: none;
+      margin-top: 8px;
+      padding: 10px 14px;
+      background: #fff0f0;
+      border: 1px solid #ffcccc;
+      color: var(--red);
+      font-size: 13px
+    }
+
+    .info-box {
+      background: var(--g50);
+      border: 1px solid var(--g200);
+      padding: 11px 14px;
+      font-family: 'Courier Prime', monospace;
+      font-size: 12px;
+      color: var(--g700)
+    }
+
+    .viz-layout {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      background: var(--black);
+      min-height: 540px
+    }
+
+    .viz-canvas-area {
+      padding: 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+      overflow-y: auto;
+      max-height: 560px
+    }
+
+    .viz-lbl {
+      font-family: 'Courier Prime', monospace;
+      font-size: 12px;
+      color: #aaa;
+      text-align: center;
+      letter-spacing: .1em
+    }
+
+    #vizCanvas {
+      display: block;
+      cursor: crosshair
+    }
+
+    .viz-ctrl {
+      background: #1a1a1a;
+      padding: 20px;
+      border-left: 1px solid #333;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto
+    }
+
+    .viz-ctrl-title {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 800;
+      font-size: 20px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--white)
+    }
+
+    .cuts-box {
+      background: #111;
+      border: 1px solid #333;
+      padding: 12px
+    }
+
+    .cuts-title {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .15em;
+      text-transform: uppercase;
+      color: var(--g500);
+      margin-bottom: 10px
+    }
+
+    .cut-rec {
+      border-left: 3px solid var(--red);
+      padding: 7px 10px;
+      margin-bottom: 7px;
+      background: #1a1a1a
+    }
+
+    .cut-rec:last-child {
+      margin-bottom: 0
+    }
+
+    .cut-dims {
+      font-family: 'Courier Prime', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--white)
+    }
+
+    .cut-meta {
+      font-size: 11px;
+      color: var(--g500);
+      margin-top: 2px
+    }
+
+    .viz-hint {
+      background: #111;
+      border: 1px solid #333;
+      padding: 10px 12px;
+      font-size: 11px;
+      color: var(--g500);
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      line-height: 1.5
+    }
+
+    .vflbl {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--g500);
+      margin-bottom: 5px
+    }
+
+    .vinp {
+      width: 100%;
+      padding: 10px 12px;
+      background: #111;
+      border: 1px solid #333;
+      color: var(--white);
+      font-family: 'Barlow', sans-serif;
+      font-size: 14px;
+      outline: none;
+      transition: border-color .2s
+    }
+
+    .vinp:focus {
+      border-color: var(--red)
+    }
+
+    .cinp {
+      width: 100%;
+      padding: 10px 12px;
+      background: #111;
+      border: 1px solid #333;
+      color: var(--white);
+      font-family: 'Barlow', sans-serif;
+      font-size: 13px;
+      outline: none
+    }
+
+    .cinp:focus {
+      border-color: var(--red)
+    }
+
+    .corner-grid {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 3/1;
+      background: #111;
+      border: 1px solid #333
+    }
+
+    .corner-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      letter-spacing: .2em;
+      text-transform: uppercase;
+      color: #333;
+      font-family: 'Barlow Condensed', sans-serif;
+      pointer-events: none
+    }
+
+    .cdot {
+      position: absolute;
+      width: 26px;
+      height: 26px;
+      background: #333;
+      border: 2px solid #555;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--g500);
+      letter-spacing: .04em;
+      transition: all .15s;
+      font-family: 'Barlow Condensed', sans-serif
+    }
+
+    .cdot:hover {
+      background: #555;
+      border-color: var(--red);
+      color: white
+    }
+
+    .cdot.active {
+      background: var(--red);
+      border-color: var(--red);
+      color: white
+    }
+
+    .cdot.tl {
+      top: 0;
+      left: 0
+    }
+
+    .cdot.tr {
+      top: 0;
+      right: 0
+    }
+
+    .cdot.bl {
+      bottom: 0;
+      left: 0
+    }
+
+    .cdot.br {
+      bottom: 0;
+      right: 0
+    }
+
+    .corner-info {
+      font-size: 11px;
+      color: var(--red);
+      font-family: 'Courier Prime', monospace;
+      text-align: center
+    }
+
+    .viz-cut-btn {
+      width: 100%;
+      padding: 13px;
+      background: var(--red);
+      color: white;
+      border: none;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: .2em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background .15s
+    }
+
+    .viz-cut-btn:hover {
+      background: var(--redd)
+    }
+
+    .bills-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px
+    }
+
+    .dim-mono {
+      font-family: 'Courier Prime', monospace;
+      font-size: 12.5px;
+      color: var(--g700)
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1px;
+      background: var(--g200);
+      border: 1px solid var(--g200);
+      margin-bottom: 28px
+    }
+
+    .stat-box {
+      background: var(--white);
+      padding: 18px 22px
+    }
+
+    .stat-lbl {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--g500);
+      margin-bottom: 6px
+    }
+
+    .stat-val {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 30px;
+      font-weight: 700;
+      color: var(--black);
+      line-height: 1
+    }
+
+    .stat-sub {
+      font-size: 11px;
+      color: var(--g500);
+      margin-top: 2px
+    }
+
+    .client-radio-row {
+      display: flex;
+      gap: 24px;
+      margin-top: 8px
+    }
+
+    .client-radio-row label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500
+    }
+
+    .client-radio-row input[type=radio] {
+      accent-color: var(--red);
+      width: 15px;
+      height: 15px;
+      cursor: pointer
+    }
+
+    .ro-field {
+      background: var(--g50) !important;
+      color: var(--g700) !important;
+      cursor: default !important
+    }
+
+    /* INVOICE TEMPLATE STYLES */
+    .inv-box {
+      width: 210mm;
+      font-family: Arial, sans-serif;
+      color: #000;
+      background: #fff;
+      box-sizing: border-box;
+    }
+    .inv-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 5px;
+      border-bottom: 2px solid #ed1b24; /* Red line for Bombino usually */
+      padding-bottom: 5px;
+    }
+    .inv-logo-box { max-width: 300px; }
+    .inv-logo-box img { max-height: 70px; object-fit: contain; }
+    .inv-logo-text { font-family: 'Georgia', serif; font-size: 32px; font-weight: bold; font-style: italic; letter-spacing: 2px;}
+    .inv-co-info { font-size: 11px; text-align: right; line-height: 1.4; color: #333; }
+    .inv-title-bar {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: bold;
+      border-bottom: 1px solid #000;
+      padding-bottom: 4px;
+      margin-bottom: 5px;
+    }
+    .inv-meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border: 1px solid #000;
+      font-size: 11px;
+      margin-bottom: 10px;
+    }
+    .inv-meta-left { padding: 5px; border-right: 1px solid #000; }
+    .inv-meta-right { display: flex; flex-direction: column; }
+    .inv-mr-row { display: flex; justify-content: space-between; padding: 5px; border-bottom: 1px solid #000; }
+    .inv-mr-row:last-child { border-bottom: none; }
+    .inv-table {
+      width: 100%; border-collapse: collapse; font-size: 11px; text-align: center;
+      border: 1px solid #000;
+    }
+    .inv-table th, .inv-table td {
+      border: 1px solid #000; padding: 5px;
+    }
+    .inv-table th { font-weight: bold; background: #fafafa; }
+    .inv-table-desc { text-align: left !important; }
+    .inv-tax-box {
+      display: flex;
+      border-left: 1px solid #000;
+      border-right: 1px solid #000;
+      border-bottom: 1px solid #000;
+      font-size: 11px;
+    }
+    .inv-tax-left { flex: 1; padding: 5px; border-right: 1px solid #000; }
+    .inv-tax-right { width: 35%; padding: 5px; }
+    .inv-tax-row { display: flex; justify-content: space-between; margin-bottom: 4px; }
+    .inv-tax-table { width: 100%; text-align: right; border-collapse: collapse;}
+    .inv-tax-table th, .inv-tax-table td { padding: 4px; border-bottom: 1px solid #ccc; font-weight: normal; }
+    .inv-totals-row {
+      display: flex; font-size: 11px; font-weight: bold; border-left: 1px solid #000; border-right: 1px solid #000; border-bottom: 1px solid #000;
+    }
+    .inv-words { flex: 1; padding: 5px; border-right: 1px solid #000; }
+    .inv-gtotal { width: 35%; display: flex; justify-content: space-between; padding: 5px; }
+    .inv-footer-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-left: 1px solid #000;
+      border-right: 1px solid #000;
+      border-bottom: 1px solid #000;
+      font-size: 10px;
+    }
+    .inv-bank { padding: 5px; border-right: 1px solid #000; line-height: 1.5; }
+    .inv-signature { padding: 5px; display: flex; flex-direction: column; justify-content: space-between; text-align: right;}
+    .inv-stamp { height: 60px; }
+
+    /* STATUS BADGES */
+    .badge-approved { background: #1a5fba; color: #fff; padding: 2px 8px; border-radius: 3px; font-size: 11px; font-weight: 700; letter-spacing: .5px; }
+    .badge-fulfilled { background: #1a7a1a; color: #fff; padding: 2px 8px; border-radius: 3px; font-size: 11px; font-weight: 700; letter-spacing: .5px; }
+
+    /* NOTIFICATION BELL */
+    .notif-bell-wrap { position: relative; margin-right: 8px; }
+    .notif-bell { background: none; border: none; cursor: pointer; font-size: 20px; color: #fff; padding: 5px 9px; border-radius: 6px; transition: background .15s; line-height: 1; }
+    .notif-bell:hover { background: rgba(255,255,255,.12); }
+    .notif-badge { position: absolute; top: 1px; right: 3px; background: #ed1b24; color: #fff; border-radius: 50%; width: 15px; height: 15px; font-size: 9px; font-weight: 800; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+
+    /* NOTIFICATION PANEL */
+    .notif-overlay { position: fixed; inset: 0; z-index: 2999; display: none; background: rgba(0,0,0,.25); }
+    .notif-overlay.open { display: block; }
+    .notif-panel { position: fixed; top: 0; right: -400px; width: 370px; height: 100vh; background: #fff; box-shadow: -4px 0 24px rgba(0,0,0,.18); z-index: 3000; transition: right .28s cubic-bezier(.4,0,.2,1); display: flex; flex-direction: column; }
+    .notif-panel.open { right: 0; }
+    .notif-head { background: var(--black); color: #fff; padding: 16px 18px; display: flex; justify-content: space-between; align-items: center; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 15px; letter-spacing: 1px; flex-shrink: 0; }
+    .notif-head-btns { display: flex; gap: 10px; align-items: center; }
+    .notif-mark-read { background: none; border: 1px solid rgba(255,255,255,.35); color: #fff; font-size: 11px; padding: 3px 8px; border-radius: 4px; cursor: pointer; }
+    .notif-mark-read:hover { background: rgba(255,255,255,.1); }
+    .notif-close-btn { background: none; border: none; color: #fff; font-size: 20px; cursor: pointer; line-height: 1; padding: 0 2px; }
+    .notif-list { flex: 1; overflow-y: auto; padding: 12px; }
+    .notif-empty { text-align: center; color: var(--g500); padding: 50px 20px; font-size: 13px; }
+    .notif-item { padding: 13px 15px; border: 1px solid var(--g200); border-radius: 8px; margin-bottom: 9px; background: var(--g50); position: relative; cursor: default; }
+    .notif-item.unread { background: #fff3f3; border-color: #f5b8b8; }
+    .notif-item-title { font-weight: 700; font-size: 13px; color: var(--black); margin-bottom: 5px; display: flex; align-items: center; gap: 6px; }
+    .notif-item-body { font-size: 12px; color: var(--g700); line-height: 1.45; }
+    .notif-item-time { font-size: 10px; color: var(--g500); margin-top: 6px; }
+    .notif-dot { width: 8px; height: 8px; background: #ed1b24; border-radius: 50%; flex-shrink: 0; }
+  </style>
+</head>
+
+<body>
+  <!-- LOGIN -->
+  <div id="loginPage">
+    <div class="login-card">
+      <div class="login-card-left">
+        <div class="ll-logo"><img id="loginLogo" src="" alt="Bombino Logo"></div>
+        <div class="ll-brand">BOMBINO<br><span>BELTS</span></div>
+        <div class="login-sub">Inventory Management System</div>
+      </div>
+
+      <div class="login-card-right">
+        <label class="fl">Employee Name</label>
+        <input class="fi" id="loginName" type="text" placeholder="Enter your name">
+        <button class="login-btn" onclick="doLogin()">ACCESS SYSTEM</button>
+
+        <div class="demo-box">
+          <strong>Demo Accounts:</strong>
+          <div class="demo-item" onclick="fillDemo('Pankil Patel')">• Pankil Patel (Owner)</div>
+          <div class="demo-item" onclick="fillDemo('John Smith')">• John Smith (Warehouse Manager)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- APP -->
+  <div id="appPage">
+    <header class="app-header">
+      <div class="header-left">
+        <img id="headerLogo" src="" alt="Bombino" class="header-logo">
+        <div class="app-brand">Bombino Belts</div>
+      </div>
+      <div class="app-user">
+        <div class="notif-bell-wrap">
+          <button class="notif-bell" id="notifBell" onclick="toggleNotifPanel()" title="Notifications">&#128276;</button>
+          <span class="notif-badge" id="notifBadge" style="display:none">0</span>
+        </div>
+        <div>
+          <div class="user-name" id="hName">—</div>
+          <div class="user-role" id="hRole">—</div>
+        </div>
+        <button class="logout-btn" onclick="doLogout()">&#x238B;</button>
+      </div>
+    </header>
+
+    <nav class="app-nav">
+      <div class="nav-tab active" onclick="showTab('inventory')">Inventory</div>
+      <div class="nav-tab" onclick="showTab('orders')">Orders</div>
+      <div class="nav-tab" onclick="showTab('bills')">Bills</div>
+      <div class="nav-tab" onclick="showTab('clients')">Clients</div>
+      <div class="nav-tab" onclick="showTab('products')">Products</div>
+    </nav>
+
+    <!-- INVENTORY TAB -->
+    <div id="tab-inventory" class="app-content">
+      <!-- Filter Bar -->
+      <div class="inv-filter-bar">
+        <label><input type="checkbox" id="chkShowRolls" checked onchange="applyInvFilters()"> Belt/Roll</label>
+        <label><input type="checkbox" id="chkShowFelts" checked onchange="applyInvFilters()"> Felt</label>
+        <div class="filter-sep"></div>
+        <label>Company:
+          <select id="filterCompany" onchange="applyInvFilters()">
+            <option value="">All</option>
+            <option value="Bombino">Bombino</option>
+            <option value="TKB Impex">TKB Impex</option>
+          </select>
+        </label>
+        <label>Product:
+          <select id="filterProduct" onchange="applyInvFilters()">
+            <option value="">All</option>
+          </select>
+        </label>
+        <div class="filter-sep"></div>
+        <label>View:
+          <select id="filterView" onchange="applyInvFilters()">
+            <option value="flat">Flat</option>
+            <option value="lot">Lot-wise</option>
+            <option value="product">Product-wise</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="sec" id="sec-rolls">
+        <div class="sec-head">Belts / Rolls
+          <button class="btn btn-black" onclick="openAddLotModal('Roll')">+ Add Lot</button>
+        </div>
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th>Status</th>
+              <th>Visualizer</th>
+              <th>Code</th>
+              <th>Lot</th>
+              <th>Company</th>
+              <th>Product</th>
+              <th>Dimensions</th>
+              <th>Place Order</th>
+              <th>Edit Size</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="rollsBody"></tbody>
+        </table>
+      </div>
+      <div class="sec" id="sec-felts">
+        <div class="sec-head">Felts
+          <button class="btn btn-black" onclick="openAddLotModal('Felt')">+ Add Lot</button>
+        </div>
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Lot</th>
+              <th>Company</th>
+              <th>Product</th>
+              <th>Available Units</th>
+              <th>Location</th>
+              <th>Place Order</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="feltsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ORDERS TAB -->
+    <div id="tab-orders" class="app-content" style="display:none">
+      <div class="sec">
+        <div class="sec-head">Orders</div>
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th>Order ID</th>
+              <th>Customer</th>
+              <th>Type</th>
+              <th>Code</th>
+              <th>Dimensions / Units</th>
+              <th>Corner</th>
+              <th>Price</th>
+              <th>Status</th>
+              <th>Date</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="ordersBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- BILLS TAB -->
+    <div id="tab-bills" class="app-content" style="display:none">
+      <div class="stats-row">
+        <div class="stat-box">
+          <div class="stat-lbl">Total Roll Bills</div>
+          <div class="stat-val" id="statRollBills">&#8377;0</div>
+          <div class="stat-sub">all time</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Total Felt Bills</div>
+          <div class="stat-val" id="statFeltBills">&#8377;0</div>
+          <div class="stat-sub">all time</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Total Revenue</div>
+          <div class="stat-val" id="statRevenue">&#8377;0</div>
+          <div class="stat-sub">all time</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl">Total Orders</div>
+          <div class="stat-val" id="statOrders">0</div>
+          <div class="stat-sub">all time</div>
+        </div>
+      </div>
+      <div class="bills-grid">
+        <div class="sec">
+          <div class="sec-head">Roll Bills</div>
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Bill ID</th>
+                <th>Customer</th>
+                <th>Roll</th>
+                <th>Size</th>
+                <th>Rate /m&#178;</th>
+                <th>Total</th>
+                <th>Date</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="rollBillsBody"></tbody>
+          </table>
+        </div>
+        <div class="sec">
+          <div class="sec-head">Felt Bills</div>
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Bill ID</th>
+                <th>Customer</th>
+                <th>Felt</th>
+                <th>Units</th>
+                <th>Total Price</th>
+                <th>Date</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="feltBillsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- CLIENTS TAB -->
+    <div id="tab-clients" class="app-content" style="display:none">
+      <div class="bills-grid">
+        <div class="sec">
+          <div class="sec-head">Roll Clients
+            <button class="btn btn-black" onclick="openClientModal('Roll')">+ Add Client</button>
+          </div>
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Address</th>
+                <th>State</th>
+                <th>GSTIN</th>
+                <th>Rate / m&#178;</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="rollClientsBody"></tbody>
+          </table>
+        </div>
+        <div class="sec">
+          <div class="sec-head">Felt Clients
+            <button class="btn btn-black" onclick="openClientModal('Felt')">+ Add Client</button>
+          </div>
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Address</th>
+                <th>State</th>
+                <th>GSTIN</th>
+                <th>Rate</th>
+                <th>Felt Code</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="feltClientsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- PRODUCTS TAB -->
+    <div id="tab-products" class="app-content" style="display:none">
+      <div class="sec">
+        <div class="sec-head">Product Catalogue
+          <span style="font-size:12px;font-family:'Courier Prime',monospace;color:var(--g500);font-weight:400;letter-spacing:.05em">Reference list of all products &amp; HSN codes</span>
+        </div>
+        <table class="tbl" id="productsTable">
+          <thead>
+            <tr>
+              <th style="width:40px">#</th>
+              <th>Product Name</th>
+              <th style="width:90px">HSN Code</th>
+              <th style="width:120px">Category</th>
+            </tr>
+          </thead>
+          <tbody id="productsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- FAB -->
+    <div class="fab-wrap">
+      <div class="fab-menu" id="fabMenu">
+        <button class="fab-opt" onclick="openAddLotModal('Roll');closeFab()">+ Add Belt Lot</button>
+        <button class="fab-opt" onclick="openAddLotModal('Felt');closeFab()">+ Add Felt Lot</button>
+        <button class="fab-opt" onclick="openOrderModal(null,'Roll');closeFab()">+ Roll Order</button>
+        <button class="fab-opt" onclick="openOrderModal(null,'Felt');closeFab()">+ Felt Order</button>
+      </div>
+      <button class="fab" id="fabBtn" onclick="toggleFab()">+</button>
+    </div>
+  </div>
+
+  <!-- NOTIFICATION OVERLAY + PANEL -->
+  <div class="notif-overlay" id="notifOverlay" onclick="closeNotifPanel()"></div>
+  <div class="notif-panel" id="notifPanel">
+    <div class="notif-head">
+      <span>&#128276; NOTIFICATIONS</span>
+      <div class="notif-head-btns">
+        <button class="notif-mark-read" onclick="markAllRead()">Mark all read</button>
+        <button class="notif-close-btn" onclick="closeNotifPanel()">&#215;</button>
+      </div>
+    </div>
+    <div class="notif-list" id="notifList"></div>
+  </div>
+
+  <!-- ADD LOT MODAL -->
+  <div class="overlay" id="addModal">
+    <div class="modal" style="max-width:780px">
+      <div class="modal-head">
+        <div>
+          <div class="modal-title" id="addModalTitle">Add Lot</div>
+          <div class="modal-sub">All items in a lot share the same lot code, company &amp; product</div>
+        </div>
+        <button class="modal-x" onclick="closeAdd()">&#215;</button>
+      </div>
+      <div class="modal-body">
+        <div class="fg">
+          <div class="fgrp"><label class="flbl">Lot Code * <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--g500)">(unique batch ID)</span></label>
+            <input class="finp" id="addLotCode" placeholder="e.g. LOT-2026-001" style="font-family:'Courier Prime',monospace">
+          </div>
+          <div class="fgrp"><label class="flbl">Category</label>
+            <select class="fsel" id="addType" onchange="onAddTypeChange()">
+              <option value="Roll">Belt / Roll</option>
+              <option value="Felt">Felt</option>
+            </select>
+          </div>
+          <div class="fgrp"><label class="flbl">Company</label>
+            <select class="fsel" id="addCompany">
+              <option>Bombino</option>
+              <option>TKB Impex</option>
+              <option>Other</option>
+            </select>
+          </div>
+          <div class="fgrp fg1"><label class="flbl">Product</label>
+            <select class="fsel" id="addProduct" onchange="onAddProductChange()">
+              <option value="">-- Select Product --</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Items table -->
+        <div style="margin-bottom:10px;display:flex;align-items:center;justify-content:space-between">
+          <span style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--g700)">Items in this lot</span>
+          <button type="button" class="btn btn-black" style="padding:5px 14px;font-size:11px" onclick="addLotRow()">+ Add Row</button>
+        </div>
+        <table class="lot-items-tbl" id="lotItemsTable">
+          <thead><tr id="lotItemsHead"></tr></thead>
+          <tbody id="lotItemsBody"></tbody>
+        </table>
+
+        <div class="err-box" id="addErr"></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-cancel" onclick="closeAdd()">Cancel</button>
+        <button class="btn-confirm" onclick="saveLot()">Save Lot</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BELT REVERSAL MODAL -->
+  <div class="overlay" id="rollReversalModal">
+    <div class="modal" style="max-width:500px">
+      <div class="modal-head">
+        <div>
+          <div class="modal-title" style="color:var(--yellow)">&#8617; Reverse Belt Order</div>
+          <div class="modal-sub">Mark this order reversed &mdash; cuts stay on roll, highlighted yellow</div>
+        </div>
+        <button class="modal-x" onclick="closeRollReversalModal()">&#215;</button>
+      </div>
+      <div class="modal-body">
+        <div class="info-box" style="margin-bottom:16px;line-height:1.9">
+          <div style="display:grid;grid-template-columns:110px 1fr;gap:2px 8px;font-size:12px">
+            <span style="color:var(--g500);font-weight:700;letter-spacing:.08em;text-transform:uppercase">Order ID</span>
+            <span id="rrOrderId" style="font-weight:600"></span>
+            <span style="color:var(--g500);font-weight:700;letter-spacing:.08em;text-transform:uppercase">Customer</span>
+            <span id="rrCustomer"></span>
+            <span style="color:var(--g500);font-weight:700;letter-spacing:.08em;text-transform:uppercase">Roll Code</span>
+            <span id="rrCode" style="font-weight:600"></span>
+            <span style="color:var(--g500);font-weight:700;letter-spacing:.08em;text-transform:uppercase">Amount</span>
+            <span id="rrAmount" style="font-weight:600;color:var(--red)"></span>
+          </div>
+        </div>
+        <div style="background:#fff8e1;border:1px solid #ffe082;padding:10px 14px;font-size:12px;color:#795548;line-height:1.6">
+          <strong>&#9888; This action will:</strong><br>
+          &bull; Mark cuts on the parent roll as <strong style="color:#b8860b">REVERSED</strong> (highlighted yellow in visualizer)<br>
+          &bull; Delete the associated bill<br>
+          &bull; Mark this order as <strong>REVERSED</strong> (kept for audit)
+        </div>
+        <div class="err-box" id="rrErr"></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-cancel" onclick="closeRollReversalModal()">Cancel</button>
+        <button class="btn-confirm" style="background:var(--yellow);color:#fff" onclick="confirmRollReversal()">&#8617; Confirm Reversal</button>
+      </div>
+    </div>
+  </div>
+  <div class="overlay" id="editSizeModal">
+    <div class="modal" style="max-width:420px">
+      <div class="modal-head">
+        <div>
+          <div class="modal-title">Edit Roll Size</div>
+          <div class="modal-sub" id="editSizeCode" style="font-family:'Courier Prime',monospace;font-size:13px;color:var(--g700)"></div>
+        </div>
+        <button class="modal-x" onclick="closeEditSizeModal()">&#215;</button>
+      </div>
+      <div class="modal-body">
+        <div class="fg">
+          <div class="fgrp">
+            <label class="flbl">Y Length (m) *</label>
+            <input class="finp" id="editSizeY" type="number" step="0.1" min="0" placeholder="e.g. 100">
+          </div>
+          <div class="fgrp">
+            <label class="flbl">X Width (m) *</label>
+            <input class="finp" id="editSizeX" type="number" step="0.01" min="0" placeholder="e.g. 1.9">
+          </div>
+        </div>
+        <div style="font-size:12px;color:var(--g500);margin-top:4px;line-height:1.5">&#9432;&nbsp;This updates the parent roll dimensions. Existing cuts are not affected.</div>
+        <div class="err-box" id="editSizeErr"></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-cancel" onclick="closeEditSizeModal()">Cancel</button>
+        <button class="btn-confirm" onclick="saveEditSize()">Save Size</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ORDER MODAL -->
+  <div class="overlay" id="orderModal">
+    <div class="modal modal-wide">
+      <div class="modal-head">
+        <div>
+          <div class="modal-title">Place Order</div>
+          <div class="modal-sub" id="orderModalSub">-</div>
+        </div>
+        <button class="modal-x" onclick="closeOrder()">&#215;</button>
+      </div>
+      <div class="modal-body" style="padding-bottom:0">
+
+        <!-- Staged items list -->
+        <div id="oItemsList" style="display:none; margin-bottom:12px; border:1.5px solid var(--red); border-radius:6px; overflow:hidden;">
+          <div style="background:var(--red); color:#fff; padding:6px 10px; font-size:12px; font-weight:700; letter-spacing:.5px; display:flex; justify-content:space-between; align-items:center;">
+            <span>&#128203; ITEMS ON THIS BILL</span>
+            <span id="oItemsTotal" style="font-size:13px;"></span>
+          </div>
+          <table style="width:100%; font-size:11px; border-collapse:collapse;">
+            <thead><tr style="background:#fff3f3;">
+              <th style="padding:4px 6px; text-align:left;">#</th>
+              <th style="padding:4px 6px; text-align:left;">Product</th>
+              <th style="padding:4px 6px; text-align:left;">Details</th>
+              <th style="padding:4px 6px; text-align:right;">Amount (&#8377;)</th>
+              <th style="padding:4px 6px;"></th>
+            </tr></thead>
+            <tbody id="oItemsBody"></tbody>
+          </table>
+        </div>
+
+        <!-- Client type toggle -->
+        <div class="fg" style="margin-bottom:10px">
+          <div class="fgrp fg1">
+            <label class="flbl">Client Type</label>
+            <div class="client-radio-row">
+              <label><input type="radio" name="oClientType" id="oClientExisting" value="existing" checked
+                  onchange="onClientTypeChange()"> Existing Client</label>
+              <label><input type="radio" name="oClientType" id="oClientNew" value="new" onchange="onClientTypeChange()">
+                New Client</label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Existing client dropdown -->
+        <div class="fg" id="oExistClientWrap" style="margin-bottom:10px">
+          <div class="fgrp fg1">
+            <label class="flbl">Select Client *</label>
+            <select class="fsel" id="oClientSel" onchange="onClientSelect()">
+              <option value="">-- Select Client --</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Name / Address / State / GSTIN -->
+        <div class="fg" style="margin-bottom:10px">
+          <div class="fgrp"><label class="flbl">Customer Name *</label><input class="finp" id="oCust"
+              placeholder="Full name"></div>
+          <div class="fgrp"><label class="flbl">Customer Address</label><input class="finp" id="oAddr"
+              placeholder="Address"></div>
+          <div class="fgrp"><label class="flbl">State</label><input class="finp" id="oState"
+              placeholder="e.g. Maharashtra"></div>
+          <div class="fgrp"><label class="flbl">GSTIN No.</label><input class="finp" id="oGstin"
+              placeholder="e.g. 27AAAAA0000A1Z5"></div>
+        </div>
+
+        <!-- Divider -->
+        <div style="border-top:1.5px dashed var(--g200); margin:4px 0 12px; position:relative;">
+          <span style="position:absolute; top:-10px; left:50%; transform:translateX(-50%); background:#fff; padding:0 10px; font-size:11px; color:var(--g500); font-weight:700; letter-spacing:.5px;">ADD ITEM TO BILL</span>
+        </div>
+
+        <!-- Item type toggle -->
+        <div class="fg" style="margin-bottom:8px;">
+          <div class="fgrp fg1">
+            <label class="flbl">Item Type</label>
+            <div class="client-radio-row">
+              <label><input type="radio" name="oItemType" id="oItemTypeRoll" value="Roll" checked onchange="onItemTypeChange()"> Roll</label>
+              <label><input type="radio" name="oItemType" id="oItemTypeFelt" value="Felt" onchange="onItemTypeChange()"> Felt</label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Item selector + price -->
+        <div class="fg" style="margin-bottom:10px">
+          <div class="fgrp">
+            <label class="flbl" id="oItemLabel">Roll *</label>
+            <select class="fsel" id="oItem" onchange="onOrderItemChange()">
+              <option value="">-- Select --</option>
+            </select>
+          </div>
+          <div class="fgrp" id="oUnitsWrap" style="display:none"><label class="flbl">Units</label><input class="finp" id="oUnits"
+              type="number" value="1" min="1"></div>
+          <div class="fgrp" id="oPriceWrap">
+            <label class="flbl" id="oPriceLbl">Total Price (&#8377;)</label>
+            <input class="finp" id="oPrice" type="number" value="0" step="0.01" min="0" oninput="oRefreshTotal()">
+          </div>
+          <div class="fgrp" id="oRateInfoWrap" style="display:none">
+            <label class="flbl">Computed Total (&#8377;)</label>
+            <div class="info-box" id="oRateInfo" style="font-size:13px;font-family:'Barlow',sans-serif">--</div>
+          </div>
+          <div class="fgrp fg1" id="oInfoWrap" style="display:none">
+            <div class="info-box" id="oInfoText"></div>
+          </div>
+        </div>
+
+        <!-- Roll-only: dimensions + visualizer -->
+        <div id="oRollSection">
+          <div class="fg" style="margin-bottom:10px">
+            <div class="fgrp"><label class="flbl">Y Length to Cut (m) *</label><input class="finp" id="oY" type="number"
+                value="0" step="0.1" min="0" oninput="oRefreshPreview();oRefreshTotal()"></div>
+            <div class="fgrp"><label class="flbl">X Width to Cut (m) *</label><input class="finp" id="oX" type="number"
+                value="0" step="0.1" min="0" oninput="oRefreshPreview();oRefreshTotal()"></div>
+          </div>
+          <div
+            style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:14px;letter-spacing:2px;text-transform:uppercase;padding:10px 0 8px;color:var(--black)">
+            Roll Visualizer</div>
+          <div class="viz-layout" style="min-height:420px">
+            <div class="viz-canvas-area">
+              <div class="viz-lbl" id="oVizLbl">Select a roll above</div>
+              <canvas id="oVizCanvas"></canvas>
+            </div>
+            <div class="viz-ctrl">
+              <div class="viz-ctrl-title">Cut Controls</div>
+              <div class="cuts-box">
+                <div class="cuts-title" id="oExistTitle">Existing Cuts (0)</div>
+                <div id="oExistList">
+                  <div style="font-size:11px;color:#555">No cuts yet</div>
+                </div>
+              </div>
+              <div class="viz-hint"><span style="color:var(--red);flex-shrink:0">&#9432;</span><span>Select corner,
+                  enter dimensions, then Add to Bill.</span></div>
+              <div>
+                <div class="vflbl">Cut From Corner</div>
+                <div class="corner-grid" id="oCornerGrid">
+                  <div class="corner-center">Roll</div>
+                  <div class="cdot tl active" id="odot-TL" onclick="oSelectCorner('TL')">TL</div>
+                  <div class="cdot tr" id="odot-TR" onclick="oSelectCorner('TR')">TR</div>
+                  <div class="cdot bl" id="odot-BL" onclick="oSelectCorner('BL')">BL</div>
+                  <div class="cdot br" id="odot-BR" onclick="oSelectCorner('BR')">BR</div>
+                </div>
+                <div class="corner-info" id="oCornerInfo">&#9658; Top-Left selected</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Add to Bill button -->
+        <div style="display:flex; justify-content:flex-end; padding:8px 0;">
+          <div class="err-box" id="addItemErr" style="flex:1; margin:0; margin-right:10px;"></div>
+          <button class="btn btn-black" style="padding:8px 18px; font-size:13px; background:var(--red);" onclick="addItemToBill()">+ Add to Bill</button>
+        </div>
+
+      </div>
+      <div class="modal-foot" style="background:white; align-items:center;">
+        <div class="err-box" id="orderErr" style="flex:1;margin:0"></div>
+        <label style="font-size:13px;font-weight:700;display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--g700)">
+          <input type="checkbox" id="oGenBill" checked style="accent-color:var(--red);width:15px;height:15px;cursor:pointer;">
+          Generate &amp; Show Bill
+        </label>
+        <button class="btn-cancel" onclick="closeOrder()">Cancel</button>
+        <button class="btn-confirm" onclick="saveOrder()">Place Order</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROLL VISUALIZER (inventory view) -->
+  <div class="overlay" id="vizModal">
+    <div class="modal modal-wide">
+      <div class="modal-head" style="background:white">
+        <div>
+          <div class="modal-title">Roll Visualizer</div>
+          <div class="modal-sub" id="vizSub">-</div>
+        </div>
+        <button class="modal-x" onclick="closeViz()">&#215;</button>
+      </div>
+      <div class="viz-layout">
+        <div class="viz-canvas-area">
+          <div class="viz-lbl" id="vizLbl">-</div>
+          <canvas id="vizCanvas"></canvas>
+          <div class="viz-lbl" id="vizRemLbl" style="color:#cc0000; margin-top:6px;"></div>
+        </div>
+        <div class="viz-ctrl">
+          <div class="viz-ctrl-title">Roll Info</div>
+          <div class="cuts-box">
+            <div class="cuts-title" id="vizCutsTitle">Existing Cuts (0)</div>
+            <div id="vizCutsList">
+              <div style="font-size:11px;color:#555">No cuts yet</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD / EDIT CLIENT MODAL -->
+  <div class="overlay" id="clientModal">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <div class="modal-title" id="clientModalTitle">Add Client</div>
+        </div>
+        <button class="modal-x" onclick="closeClientModal()">&#215;</button>
+      </div>
+      <div class="modal-body">
+        <div class="fg">
+          <div class="fgrp"><label class="flbl">Name *</label><input class="finp" id="cName" placeholder="Client name">
+          </div>
+          <div class="fgrp"><label class="flbl">Address</label><input class="finp" id="cAddr" placeholder="Address">
+          </div>
+          <div class="fgrp"><label class="flbl">State</label><input class="finp" id="cState" placeholder="e.g. Maharashtra">
+          </div>
+          <div class="fgrp"><label class="flbl">GSTIN No.</label><input class="finp" id="cGstin" placeholder="e.g. 27AAAAA0000A1Z5">
+          </div>
+          <div class="fgrp" id="cRollRateWrap"><label class="flbl">Rate per m&#178; (&#8377;) *</label><input
+              class="finp" id="cRollRate" type="number" value="0" step="0.01" min="0"></div>
+          <div class="fgrp" id="cFeltRateWrap" style="display:none"><label class="flbl">Total Rate (&#8377;)
+              *</label><input class="finp" id="cFeltRate" type="number" value="0" step="0.01" min="0"></div>
+          <div class="fgrp" id="cFeltCodeWrap" style="display:none"><label class="flbl">Felt Code</label><input
+              class="finp" id="cFeltCode" placeholder="e.g. FLT-001"></div>
+        </div>
+        <div class="err-box" id="clientErr"></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-cancel" onclick="closeClientModal()">Cancel</button>
+        <button class="btn-confirm" id="clientSaveBtn" onclick="saveClient()">Save Client</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="invoiceRendererWrap" style="position:fixed; top:0; left:0; width:794px; overflow:hidden; visibility:hidden; z-index:-999; pointer-events:none;">
+  <div id="invoiceRenderer" style="display:none; width:794px;"></div>
+  </div>
+
+  <script>
+    // ── PRODUCTS CATALOGUE ──
+    const PRODUCTS = [
+      { id: 'P01', name: 'Woven fibreglass fabric coated with PTFE 5 mill brown',      hsn: '701969', category: 'Roll' },
+      { id: 'P02', name: 'Woven fibreglass fabric coated with PTFE 5 mill black',      hsn: '701969', category: 'Roll' },
+      { id: 'P03', name: 'Woven fibreglass fabric coated with PTFE 5 mill adhesive',   hsn: '701969', category: 'Roll' },
+      { id: 'P04', name: 'Woven fibreglass fabric coated with PTFE 3 mill adhesive',   hsn: '701969', category: 'Roll' },
+      { id: 'P05', name: 'Woven fibreglass fabric coated with PTFE 10 mill brown',     hsn: '701969', category: 'Roll' },
+      { id: 'P06', name: 'Woven fibreglass fabric coated with PTFE 10 mill black',     hsn: '701969', category: 'Roll' },
+      { id: 'P07', name: 'Woven fibreglass fabric coated with PTFE 14 mill brown',     hsn: '701969', category: 'Roll' },
+      { id: 'P08', name: 'Woven fibreglass fabric coated with PTFE 14 mill black',     hsn: '701969', category: 'Roll' },
+      { id: 'P09', name: 'Woven fibreglass fabric coated with PTFE 15 mill brown',     hsn: '701969', category: 'Roll' },
+      { id: 'P10', name: 'Woven fibreglass fabric coated with PTFE 15 mill black',     hsn: '701969', category: 'Roll' },
+      { id: 'P11', name: 'Woven fibreglass fabric coated with PTFE 14 mill brown',     hsn: '701969', category: 'Roll' },
+      { id: 'P12', name: 'Woven fibreglass fabric coated with PTFE 22 mill brown',     hsn: '701969', category: 'Roll' },
+      { id: 'P13', name: 'Woven fibreglass fabric coated with PTFE 22 mill white',     hsn: '701969', category: 'Roll' },
+      { id: 'P14', name: 'FEP film',                                                   hsn: '3904',   category: 'Roll' },
+      { id: 'P15', name: 'Red foil',                                                   hsn: '3920',   category: 'Roll' },
+      { id: 'P16', name: 'Endless synthetic non woven felt',                           hsn: '5602',   category: 'Felt' },
+      { id: 'P17', name: 'Endless synthetic non woven felt 100% polyester',            hsn: '5602',   category: 'Felt' },
+      { id: 'P18', name: 'PE Monofilament fabric',                                     hsn: '5911',   category: 'Roll' },
+      { id: 'P19', name: 'Woven fibreglass fabric coated with PTFE belt edges ready',  hsn: '701969', category: 'Roll' },
+      { id: 'P20', name: 'Woven fibreglass fabric coated with PTFE belt edges stitched', hsn: '701969', category: 'Roll' },
+      { id: 'P21', name: 'Woven fibreglass fabric coated with PTFE seamless belt',     hsn: '701969', category: 'Roll' },
+      { id: 'P22', name: 'Stitching thread',                                           hsn: '',       category: 'Other' },
+      { id: 'P23', name: 'Closing wire',                                               hsn: '',       category: 'Other' },
+    ];
+
+    function getProductById(id) { return PRODUCTS.find(p => p.id === id) || null; }
+    function getProductLabel(id) { const p = getProductById(id); return p ? p.name : ''; }
+    function getProductHsn(id) { const p = getProductById(id); return p ? p.hsn : ''; }
+
+    function renderProductsTab() {
+      const body = document.getElementById('productsBody');
+      body.innerHTML = PRODUCTS.map((p, i) => `<tr>
+        <td style="color:var(--g500);font-size:12px">${i+1}</td>
+        <td style="font-weight:500">${p.name}</td>
+        <td class="dim-mono" style="text-align:center">${p.hsn || '&mdash;'}</td>
+        <td><span class="badge ${p.category === 'Roll' ? 'badge-ongoing' : p.category === 'Felt' ? 'badge-sealed' : 'badge-reversed'}" style="font-size:10px">${p.category}</span></td>
+      </tr>`).join('');
+    }
+
+    function _populateProductDropdown(filterCategory) {
+      const sel = document.getElementById('addProduct');
+      sel.innerHTML = '<option value="">-- Select Product --</option>';
+      const list = filterCategory ? PRODUCTS.filter(p => p.category === filterCategory || p.category === 'Other') : PRODUCTS;
+      list.forEach(p => { sel.innerHTML += `<option value="${p.id}">${p.name} [${p.hsn || 'no HSN'}]</option>`; });
+    }
+
+    // ── LOGO ──
+    const LOGO_URL = 'bombino.jpeg';
+    const BOMBINO_LOGO_B64 = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBxAQDw8QDw8QDw8PDxASDxAPDg8QDxAQFRYWFxYRFRcdHTQgGBolGxYWITEhJSkrLi4uFyAzODMtNygtLisBCgoKDg0OGhAQGC4mICUuKy0tKy0tNS4yMS0rLS8vLS8tLSsuLS0tLS0tLS0tLS0tKy0tLS0tLS0rLS0tNS0tLf/AABEIAOEA4QMBEQACEQEDEQH/xAAcAAEBAAIDAQEAAAAAAAAAAAAAAQQHAgUGAwj/xABMEAABAwIDBAYDCgkLBQAAAAABAAIDBBESEyEFBiIxBxQjMkFRJDNhFSVSVHGRlKGx0hY0NUJzgbLC8GJydHWTo7PB0eHxF1WChJL/xAAbAQEAAgMBAQAAAAAAAAAAAAAAAQQDBQYCB//EADURAQACAQIEAwYDCAMBAAAAAAABAgMEEQUSITETQVEGFCIyYXEzNMEjgZGhsdHh8BZCUhX/2gAMAwEAAhEDEQA/ANzIIgICCICAgXQS6AgICCICAgICCoCAgXQVAQEBBUBAQVBEBAQRAQEEugICCICAgIIgICAgqAgIKgIKCgICAgqAgICAgiAgIISgIIgICCICAgICAgICAgILdBUBBboCAgIKgICCICAghKAgiAgiAgICCICAgICCoCAgICDkgIAQVAQVAQEEQEEKAgiAgiAgIIgICAgICAgICCoCAgIOSAgoQEBAQEBAKCIIgIIgIIgwJdt0jHFr6uma5pIc11TC1zXDmCC7QoOH4QUXx2k+lQfeQPwgovjtJ9Kg+8gfhBRfHaT6VB95Bfd+i+O0n0qD7yB7v0Xx2k+lQfeQT8IKL47SfSoPvIL7v0Xx2k+lQfeQPd+i+O0n0qD7yDlHtujcQ1tZSuc4gNa2phLiToABi1KDPQEFQEFCCoCCoCAgICCFAQRBEBBEBB+fd65RFPWvEUL3O2nVgmWIPNg64AvyQdftCoIny4qamN2RENFM1xLnMa42/WSiWHNWSMcWvpqdrtNDStBN+XyoPpUVM0RAkpadmLlipWC6Id3NRPxVeGlpS1jAYbxw88Tfb5E80HOCgeZKUGkpcMkV5ezh1dd3t9gUpY7aefq4d1WkzM4NPZwdzDe3e81AypqKQSVYFLSYY2Xi7ODvXbz19pTY2KejlMlIDS0uGRna9nDcnE7lxeQCIlw2bA8TUD5IYY3+6UDQYmsF23abHCfNBv0oCCoCAgqCoKEBAQEAoIgiAgiAgiAg/PO+3rar+tK37USxptKioI0IoRYjmDlRjT50Hzpxids2+urhr5NkNgiIfCZxNPJckkVx5m+pab/PZB3FS2DMr7w1BOW3ERI2zuKPu8Gn1qRypRBnUNoKi+QcJMjLAXk0PAgwmtp+qN7Cpt1rlmsxXwc/V8kGbVtgztodhUeq4rSN4tWaN4P9VO4tIyDN2f2FQDlcJzGWAxP59nqvImxBHjocuOVg91ILiV4cT3eVmhQP0AVIICCoCAEHJAQVAQEAoIgiCFAQRAQEH55329bVf1pW/aplLHqR21SfDqDTe2nqo1EEd3Ckab7N/nP/AMS6IhjPHo0n9N/dcoJegnqDjrvT3NtE3hwzdlxM5WFvmUoc6ac51D74OPY8sM/HrJr7P9lKWE2qPVW++L/xm2LBUfA7v+agZtVUHNr/AHweLR6DDPwas19v6lIUtSc2g98Xm8fLDPx8T9f+fJeUPlsuQufQ+kmpttSDVwkGHu6cSlLfhQEBAQVAQVBUFCAgIIUBBEEQEEQEBBoHeqFj5avHMIrbVrLYmPdi19nJTuMCaicBLA6vBZA28jMua2G4AANtRcjRQLTUrmCOKOuaBOC6MCKXW5LdCRwk2Ujr2i1G72VTf1cBUDNnrKtjHPcyCz2tEl4o3SYTbCXjmAbBAhrastbKyODgBEZyow/C25OBvM2ufrUwPrTVcj6XQUjLVNu0ZGxpGDw9qgdpUOkza6zqL1el8u98TO9/upEpXSZlBxUPq9bCO/ef3FA+ey8WOgxGA++kFur4bfm963ig32UBAQEFQEFCCoKEBAQQoCCIIghQEBAQaI3gic6Wsw0zai21ay+IkYdfCxCJKqnkza70CM3j0OJ3Hxs0PF/FkHGKCTHQ+gsaBHq7E7s+N/LiUjzg/FH/ANKb+wVCGbWjtdo/omftRoFIO22d+i/eegmyonOpDhgZPaqFw91sPBzGoQdzVUz82u9CiN4tDj7+rNDxIFLTyZlD6FEBl6nH3DifoOL+LoPjsyNzZKDFAyC+1ILBjr4tW6nUoN+lAQEBBUBBQgqAEFQEEKCFAQRBEBAQEGg95mRmaszGzuttWstk4dOL864QfOriiztodnVeq1tgseNnd0+T60S4wxQ5lBaOqvl6E4cI4397RSOnponyU0jY2ue4VLCWtF3BpaRe3ldQhlTcU+0Gt4nGPhA1Li1zLgefI/MgtOC2o2e0gtc2IYgRqLueRceGlkGNSGLqnaiQjrQw5ZYNcHjcIOzq3U2dX6T3yuPijta7OWiBRups3Z9hPfL4eOO3efz0QXYWVjosoSW91IL5haTe7eVgg/QhQEBAQUICAEHJACCoCCFBCgIIgiAgICDQ28kgbLWXqJIL7VrPVtccWvjYhBwqZ25tf6bMLR8sEhDeNmo4v4ugkMzTLQemzG8fIsfZ4xyaniQdGKKBrM5tU8NMhj0gcHXti+FyspH0dsqJj5QKpwdA3G4iFwNtORxc+IIPkA2nmp5sx0zX9piLS19gS08zz0UD6U07IgWx1gDS7FhdTF2vnqDr8iD7nabuL05pLtHeiDUeR4USddmILoqtkjomF1urtY5rBzLbtt4ohlbBqnyPocZBI2nT2sxjfFvwQFA/QpUggICChAQAg5IAQVAQQoCCIIghQEBAQaJ3gdIJqzLfA331rL5+Trr4YgfqQKl82bX9pR2y+G4prjjZ3uHl8qDjTumzaHtKP1eturXJxP7un2IMNzpurXzaK/WTr6Nhtg5d211Iy6h02bWdpSep0/F7g3j72nL5US6baTm46LPLHMy+0MIbhw5juWEW+ZQhydjvwnZ2H822Xy8Oevzolxdmeez/AO5UjhU55jeGmnLcPaCmy8WEedtbKEMvdg8dF/WlP+6oRL9FFSkQEBBUBACDkgBBUBBCgIIgiAgiAgIND7xxh01XemdUe+tZ3HSNw6+OEIJVwDN2h6BJrHzxzcfGzQafxZBwggGbQegyC0fPHNwccmh0QYbqcdU/J0v4yeHHP8Dvcv1Ill1UPbVvoMh7E645uLVmnL+LKR1W0KZrn0LHMNO18YBa4kuYDI74SD5vpgHEe58xsSLmSYkjzNhb5kQ4mAf9ul/+6j/RQLaRodlUL43PaWl9ppHBp5gXGmniiXYbuwPY+ixscy+1ILYmlt+75o8v0OUSICAgqAgoQVBQgICAUEQRBEBBEBAQax210eVs753MqIIxJW1E7eOa+CQ3ANm8/nQcJ+jmuc+rcKqK07LRjHNwnE066ew8vNAh6Oa5slK41UREDLPGZNdxxONxp/KHNBjO6Mq8wCPrcWLOMl8ye2HDa3JBkTdHVc6SpeKqK00eFozJuE8Op4f5J5Ilh13RXWyNhHWKe8cZa4ufMSTiJ04fIqUPiOinaHxyD+0n+6oFPRVtH45D/aVH3USg6Kdo/HIf7So+6iHZbN6Oa2J1MXzwSZNbFO68k18DbXDbt1OnsRENpIkQEAIKgIKEFQUICAgFBEEQQoCCICAgICAgICCIKgICD5VFQyNuKR7I2/Ce5rW3+UqJmI7vdKWvO1Y3+znFI1zQ5jg5p1DmkFpHmCFO+7zas1naY2lyRAgqAgBByQEFQEBAQRBrPeTpGqaWsqKdkEDmxSYWudmYiLA62d7VTyam1bTGzptHwTFnwVyWtPWHWf8AVer+L0/9795Y/e7eiz/x3B/7l6LdPpFZVStgqIhDI82jexxMbnfBN9Wk+HNZseqi07S12u4JbBScmO28R3h7tWmhRAQEBAQEBACDScu+G0BWOj63Jg6yWYbMthzLW5eS1vjX5tt/N28cN0vgc3hxvy7/AMm7FsnECDX/AEpbBq6o076djpmRh4fG0i7XG3Hbx00/5VTU47W2mHQcD1mDBzVyTtM+bsujTY9TSUj21ILC+UuZETcsbYA38rnwXvT0tWvxK3GdThz5onF5R1l65WGoUBAQEFAQVAAQVAQEBAKD8/b+/lOt/TfuharP+JLv+Ffk8f2bJg2zsTqrGyupHEQMEjcoF5OEXHdvdXIvh5euzm7abiHjTNYt36dfq1hu5QuqK+FlO11usNeOZy4muxYnHwsB86pY6814iHUavNXFprTkny/m27v3vUNnwtwAOqJriJru60DnI4eIFxp4q/ny+HH1chwvh/veT4vljv8A2asjrNq17nPjfVTFveynPaxvssLAKjzZMnbd1U4tFpYitorH3/yyth7611FLgndJNG11pYZyTIPPCTq0/LovVM96TtLFquFabU05scRE+Ux2/k2Hv3tHFsiSop5HND8h0ckbi12F0jPEajQq3nt+y3hzvC8O2ujHkjtv0n7NXbH3k2gx7mwzTyyzNy2hz5JnDUG7Gkni05/KqVcl46RLqdRodLMRN6xER18o/ilZW7UpJA6aWshe7VpkfJZ3z6H5Em2Ss9Zkx4tFnpMUrWY+n+7u+l3+r6qGKmp2EVLriSSFl3vHhhH5vtP2LJOovaOWO6hXg+lwZLZck/D5RPaP98nQ1G0Np0coMs1XDIeICV7yHe2ztHLHNslJ67r9cGj1FNq1rMfRt3cbeE19KJHgCaN2CYN5F1gQ4eQIP2q/hyeJXdyHE9F7rm5Y7T1hpOvlwVkr7XwVL3W87PJstdadrT93b4q82CtfWsf0d3tGt2vVg1RFXkm5aYRIyJrf5IHMe1ZLTlv8XVSw4tBgnwo5d/r1l2O42/M8U0cFVI6aCRwYHSEufE4mwdi5lt+d17w55idrdlXifCcd8c5MUbWjr08/3O56X66aF1FkzSxYmz4suR7MVjHa9jrzK96q0xMbSp+z+HHkjJz1ie3ePu++4tbK/Y9c98sj3t6xhe+R7nttECLEm41XrBMzimZeOKYqV12OtaxEdOm31a+2XvNWxTMkbPNK5pOGOSWWRjnEEC7b8Wp5KpXLeJ33dBn0Onvjms1iI9YiIZm2H7YitUVLqyMOIs8ve1oJ5CwNm/JYL1bxY623YdPGgv8As8UVn6Pb9GW9stUX0tS7HIxmOOQ2xOYCAWu8yLjVWdPmm3wy0fGuG0wRGXHG0T0mHLpD31fSO6rSkCYtBkkIByweTWjlitrryU6jPNfhr3RwjhVc8eLl7eUev+HgY/dadjqhjq6RguTI18uHTnhsfsVT9pbr1dBPuOKYxzFYn06PQbk7/wA8czIKyQywvcGiR/rIidASfFt+d1lw6iYna3Zr+JcHx2pOTDG1o67eUtvhbByAgIKgiAg/P2/35Trf0x/ZC1Wf8SXf8K/J4/s9nTdFkMkMbxVStc+NjtWMLQXNB/zViNJEx3ae/tBemSazSNon1eV2JtqfZFbJFiDo2TFlQwAFr2g2Lh4g21CwUvbFbZtNTpcev08W267bx9HadMDia2Hnh6s0tvy1c69lk1Xzqvs/ERgt67y9t0YBnuZDgtcukzPPHiPP9VlZ023htJxvm97tzfTb7PCdLgj90G4bYzAzNt53Nr+21vqVXVbc/RveATb3b4u2/R2sxd+CwxfCbh/m9YFl7n8uq12/+x0/34XXdD7Aa6UkAltM6x8rubyXnS/Os+0EzGmiPq9Z0tsB2cCQCW1EeE+IuHA2WfVfI1HAZmNVtHpLz/QxGDNWOsMTY4gD4gEuv9gWHR95bH2jtPh0j6y7fpjYDRwOtxCosD4gFpuPqCyav5YUvZ6Z8e0fRjdC/qqz9JF9jl50faWX2j+en2lrqsw9dkx9zrT8f83MN/qVWfm6+ro6b+7xy9+X9H6KiDcLQy2DCMNu7htpb2WW3jbZ86vvzTM9/wBX543iDBW1WTbAKiTBh5d48vZdai+3POz6HpOb3enP326/we06Yb22di55c1/O/ZXVjVf9Wm9n++Xb1j9Wb0ffkWv/APZ/wgveD8KzBxb8/i/d/V4vo/aDtSjBFxmE6+YY4j61WwfiQ3XFZmNHk29G4d92g7NrbgHsHnXzGoK2Gb5JcdwydtVj29Yav6KPymz9DL9ipaX8SHU8c/KT94dZv2T7p1uK9848/Kwt9Vl4zfiSs8L290x7ejemxQwU1OIrZeTHgtyw4RZbOnyxs4XVc3jX5u+8tDb5CMbQrMq2Xnvtblf863/ldavL887O90HN7tTn77N/bMxZEOPvZTMXy4RdbSvyw4HPt4ltvWWSvTEIKgiAg0TvxsyoftKscynme0y6ObDI5pFhyIGq1eetpyT0d1wzPirpMcTeO3q5s27txrQxrqsNa0NAFNyAFgL4PJTGTN26onScOtbmnl3+/wDk3b3JrKudrp45IoS/FNJMC1zhe5AB1Lj5+1MeC156o1vFMGnxzWkxM7dIhsbf7dTr8LDFZtRDfLvoHtPOMnw5CxVzPh8SOndzvC+I+65J5/lt3/u1bTHamz3PZG2ppy4jGBGSwnzGhBPtCox4lO28Oov7lq4i1uW3oydibo11fNjlbJGx7ryzzghx87A6uP1KaYb5J3lj1PEtNpKctJiZ8ohsXfvZ2DY8lPTxucIxTtYxjS52FsjPAc/NXM9dsXLDnOF5+bXRkyT333n9zynRNQzR1kpkhljBp3AF8T2AnE3S5CwaWJi07w2vHs2O+CIraJ6+U/R6npSp3ybPwxsfI7PiOFjXONuLWwWfUxM06NXwS9aane0xHSf0dF0P0csUlZmxSR4mQ2zI3MvYu5XGqxaSsxM7r/tBlpeuPltE9Z7T9nadLNNJJRwtjjfIesAkRsc8gYXamwXvVRM1jZV4DetM9ptMR082N0P0skUdWJY3xkyREZjHMvo7lcaqNJWYid2T2gyUvenLMT0ns19X7GqX1UoFPNZ9Q8B2TJhsXnivbkqlqWm09HQ4tVirhrveOkR5x6M+vdtija6kc6pbEOEBgc6NzeXA8C+H2Ar1Pi1+Hqr440GefGiK7/X9WfuLuTPPPHNURuipo3B1pGlrpS06NDTra/Mr3hwTM7z2YOJ8Vx4sc0xzvaenTyd30w0csrqLKikkwtnxZcbn2uY7XsNFk1cTO20KXs/lpSMnNaI7d5+777iUsjNj1zHxyMeesWa6NzXG8QtYEXKnBExinox8UyUtrsdotEx08/q8juFs2oZtKkc+CZjWvddzoZGtHA7mSNFgwVtGSOjb8Uz4raS8VtEzt6ts74Ruds+sa1pc4wPAa0EuJ8gBzV/N8kuS4daI1WOZ7btadF+z549pMdJBLG3KlGJ8T2tvbzIVLTVmL9YdNxrNjtpZitonrHm9F0j7lSVL+t0jQ6XCBNFoC+3J7fM20ss2owTb4qtfwfilcNfByz08peEgr9q08ZpmGrij1GWI3gjzDdLj9SqxbJEbRu3t8Wiy28W3LM+u7vNydw55po56uN0UDHB+GQWklI1Aw8wPMlZMOC1p3t2UeJcXxY8c48U72np07Q3Gti45UBAQEEQW6Ag4oCCICCICAgICAgXQEBAQEFQEFugIKgICCoCAgICCICAgiAgiAgiAgICAgICAgWQWyCoCAAgqAgIKgICCoIgICCICAglkBAQEEQLIFkCyBZAsgIKgICCgICAgIKgICAgqAgiAgIIgICAglkBAQEBAQEBAQEFsgICAgIKgICCoCAgICCICAgiAgICAgWQLIFkCyBZAsgICAgICAgqAgIKgICAgICAgiAgICAgiAgICAgICAgICAgqAgICAgqAgICCoIgICAgIIgICAgICCICAgICCoCAgICAgqAgICAgqAgIIgICAUEQEBAQEBBEBAQEBBUBAQEBAQVAQEBBUBB//Z';
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('loginLogo').src = LOGO_URL;
+      document.getElementById('headerLogo').src = LOGO_URL;
+    });
+
+    // ── STATE ──
+    let currentUser = { name: '', role: '' };
+
+    let inv = JSON.parse(localStorage.getItem('bb2_inv') || 'null');
+    if (!inv) {
+      inv = {
+        rolls: [
+          { id: '1', code: 'BR-001', company: 'Bombino', y: 100, x: 1.9, status: 'ONGOING', cuts: [] },
+          { id: '2', code: 'TR-002', company: 'TKB Impex', y: 120, x: 2.5, status: 'ONGOING', cuts: [] },
+          { id: '3', code: 'TEST-001', company: 'Bombino', y: 80, x: 1.5, status: 'SEAL PACKED', cuts: [] },
+        ],
+        felts: [{ id: 'f1', code: 'FLT-001', company: 'Bombino', units: 10 }],
+        orders: [],
+        bills: [],
+        clients: {
+          rolls: [
+            { id: 'rc1', name: 'Amit Sharma', address: '12 MG Road, Mumbai', state: 'Maharashtra', gstin: '27AMTSH1234A1Z5', ratePerSqm: 850 },
+            { id: 'rc2', name: 'Priya Mehta', address: '45 Lake View, Pune', state: 'Maharashtra', gstin: '27BPRYM5678B2Z6', ratePerSqm: 920 },
+            { id: 'rc3', name: 'Ravi Industries', address: 'Plot 7, GIDC, Surat', state: 'Gujarat', gstin: '24CRAVI9012C3Z7', ratePerSqm: 780 },
+            { id: 'rc4', name: 'Sunita Traders', address: 'Block C, Ahmedabad', state: 'Gujarat', gstin: '24DSUNT3456D4Z8', ratePerSqm: 1050 },
+            { id: 'rc5', name: 'Delhi Belts Co.', address: 'Karol Bagh, New Delhi', state: 'Delhi', gstin: '07EDELH7890E5Z9', ratePerSqm: 990 },
+          ],
+          felts: [
+            { id: 'fc1', name: 'Arun Exports', address: '22 Ring Road, Jaipur', state: 'Rajasthan', gstin: '08FARUN1234F1Z5', totalRate: 500, feltCode: 'FLT-001' },
+            { id: 'fc2', name: 'Neha Creations', address: '7 Civil Lines, Nagpur', state: 'Maharashtra', gstin: '27GNEHA5678G2Z6', totalRate: 650, feltCode: 'FLT-001' },
+            { id: 'fc3', name: 'Kiran Garments', address: 'Sector 18, Noida', state: 'Uttar Pradesh', gstin: '09HKIRA9012H3Z7', totalRate: 480, feltCode: 'FLT-001' },
+            { id: 'fc4', name: 'Vinod Textiles', address: 'T Nagar, Chennai', state: 'Tamil Nadu', gstin: '33IVINOD3456I4Z8', totalRate: 720, feltCode: 'FLT-001' },
+            { id: 'fc5', name: 'Mohan Fabrics', address: 'Peenya, Bengaluru', state: 'Karnataka', gstin: '29JMOHA7890J5Z9', totalRate: 560, feltCode: 'FLT-001' },
+          ]
+        }
+      };
+      sv();
+    }
+    if (!inv.bills) inv.bills = [];
+    if (!inv.orders) inv.orders = [];
+    if (!inv.clients) inv.clients = { rolls: [], felts: [] };
+    if (!inv.clients.rolls) inv.clients.rolls = [];
+    if (!inv.clients.felts) inv.clients.felts = [];
+    if (!inv.notifications) inv.notifications = [];
+
+    function sv() { localStorage.setItem('bb2_inv', JSON.stringify(inv)); }
+
+    // ── LOGIN ──
+    function fillDemo(n) { document.getElementById('loginName').value = n; }
+    function doLogin() {
+      const n = document.getElementById('loginName').value.trim();
+      if (!n) return;
+      const role = n.toLowerCase().includes('pankil') ? 'Owner' : n.toLowerCase().includes('john') ? 'Warehouse Manager' : 'Staff';
+      currentUser = { name: n, role };
+      document.getElementById('hName').textContent = n;
+      document.getElementById('hRole').textContent = role.toUpperCase();
+      document.getElementById('loginPage').style.display = 'none';
+      document.getElementById('appPage').style.display = 'block';
+      renderAll();
+      renderNotifBadge();
+    }
+    document.getElementById('loginName').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+    function doLogout() {
+      currentUser = { name: '', role: '' };
+      document.getElementById('loginPage').style.display = 'flex';
+      document.getElementById('appPage').style.display = 'none';
+      document.getElementById('loginName').value = '';
+      closeNotifPanel();
+    }
+
+    // ── TABS ──
+    function showTab(t) {
+      ['inventory', 'orders', 'bills', 'clients', 'products'].forEach(id => {
+        document.getElementById('tab-' + id).style.display = id === t ? 'block' : 'none';
+      });
+      document.querySelectorAll('.nav-tab').forEach((el, i) => {
+        el.classList.toggle('active', ['inventory', 'orders', 'bills', 'clients', 'products'][i] === t);
+      });
+      if (t === 'bills') renderBills();
+      if (t === 'clients') renderClients();
+      if (t === 'products') renderProductsTab();
+    }
+
+    // ── FAB ──
+    function toggleFab() {
+      const m = document.getElementById('fabMenu'), b = document.getElementById('fabBtn');
+      const open = m.style.display === 'flex';
+      m.style.display = open ? 'none' : 'flex';
+      b.textContent = open ? '+' : '×';
+    }
+    function closeFab() { document.getElementById('fabMenu').style.display = 'none'; document.getElementById('fabBtn').textContent = '+'; }
+
+    // ── RENDER ──
+    function renderAll() { renderRolls(); renderFelts(); renderOrders(); }
+
+    function applyInvFilters() {
+      const showRolls = document.getElementById('chkShowRolls').checked;
+      const showFelts = document.getElementById('chkShowFelts').checked;
+      document.getElementById('sec-rolls').style.display = showRolls ? 'block' : 'none';
+      document.getElementById('sec-felts').style.display = showFelts ? 'block' : 'none';
+      renderRolls();
+      renderFelts();
+    }
+    function toggleInv() { applyInvFilters(); } // backward compat
+
+    function getRemY(roll) {
+      const usedArea = (roll.cuts || []).reduce((s, c) => s + (c.y * c.x), 0);
+      return Math.max(0, roll.y - (usedArea / roll.x));
+    }
+
+    function packRollCuts(totalY, totalX, cuts) {
+      let placed = [];
+      let freeRects = [{ x: 0, y: 0, w: totalX, h: totalY }];
+      const eps = 1e-5;
+      const intersect = (r1, r2) => !( r2.x >= r1.x + r1.w - eps || r2.x + r2.w <= r1.x + eps || r2.y >= r1.y + r1.h - eps || r2.y + r2.h <= r1.y + eps );
+
+      for (let cut of cuts) {
+        let cw = cut.x, ch = cut.y;
+        freeRects.sort((a, b) => {
+           const getScore = (r) => {
+              let cx = r.x, cy = r.y;
+              if (cut.corner && cut.corner.includes('R')) cx = r.x + r.w - cw;
+              if (cut.corner && cut.corner.includes('B')) cy = r.y + r.h - ch;
+              let devX = cx, devY = cy;
+              if (cut.corner === 'TR') { devX = totalX - (cx + cw); devY = cy; }
+              else if (cut.corner === 'BL') { devX = cx; devY = totalY - (cy + ch); }
+              else if (cut.corner === 'BR') { devX = totalX - (cx + cw); devY = totalY - (cy + ch); }
+              return Math.max(0, devX) * 1000000 + Math.max(0, devY);
+           };
+           return getScore(a) - getScore(b);
+        });
+
+        let bestMatch = null;
+        for (let r of freeRects) {
+          if (r.w >= cw - eps && r.h >= ch - eps) { bestMatch = r; break; }
+        }
+
+        let cx = 0, cy = 0, fits = false;
+        if (bestMatch) {
+          cx = bestMatch.x; cy = bestMatch.y;
+          if (cut.corner && cut.corner.includes('R')) cx = bestMatch.x + bestMatch.w - cw;
+          if (cut.corner && cut.corner.includes('B')) cy = bestMatch.y + bestMatch.h - ch;
+          fits = true;
+
+          let cutRect = { x: cx, y: cy, w: cw, h: ch };
+          let newFree = [];
+          for (let r of freeRects) {
+             if (intersect(r, cutRect)) {
+                if (r.y < cutRect.y - eps) newFree.push({ x: r.x, y: r.y, w: r.w, h: cutRect.y - r.y });
+                if (r.y + r.h > cutRect.y + cutRect.h + eps) newFree.push({ x: r.x, y: cutRect.y + cutRect.h, w: r.w, h: (r.y + r.h) - (cutRect.y + cutRect.h) });
+                if (r.x < cutRect.x - eps) newFree.push({ x: r.x, y: r.y, w: cutRect.x - r.x, h: r.h });
+                if (r.x + r.w > cutRect.x + cutRect.w + eps) newFree.push({ x: cutRect.x + cutRect.w, y: r.y, w: (r.x + r.w) - (cutRect.x + cutRect.w), h: r.h });
+             } else {
+                newFree.push(r);
+             }
+          }
+          let filtered = [];
+          for (let i = 0; i < newFree.length; i++) {
+            let isSub = false;
+            for (let j = 0; j < newFree.length; j++) {
+              if (i === j) continue;
+              if (newFree[i].x >= newFree[j].x - eps && newFree[i].y >= newFree[j].y - eps &&
+                  newFree[i].x + newFree[i].w <= newFree[j].x + newFree[j].w + eps &&
+                  newFree[i].y + newFree[i].h <= newFree[j].y + newFree[j].h + eps) {
+                  isSub = true; break;
+              }
+            }
+            if (!isSub) filtered.push(newFree[i]);
+          }
+          freeRects = filtered;
+        }
+        placed.push({ ...cut, cx, cy, w: cw, h: ch, fits });
+      }
+      return { placed, freeRects };
+    }
+
+    function canFitCut(roll, cutY, cutX, units = 1, corner = 'TL') {
+      let copyCuts = [...(roll.cuts || [])];
+      for (let i = 0; i < units; i++) copyCuts.push({y: cutY, x: cutX, corner: corner});
+      const packing = packRollCuts(roll.y, roll.x, copyCuts);
+      for (let i = copyCuts.length - units; i < copyCuts.length; i++) {
+        if (!packing.placed[i].fits) return false;
+      }
+      return true;
+    }
+
+    function _getInvFilters() {
+      const company  = (document.getElementById('filterCompany')  || {}).value || '';
+      const product  = (document.getElementById('filterProduct')  || {}).value || '';
+      const view     = (document.getElementById('filterView')     || {}).value || 'flat';
+      return { company, product, view };
+    }
+
+    function _makeGroupRows(items, groupKeyFn, groupLabelFn, rowFn, emptyColspan) {
+      if (!items.length) return `<tr><td class="empty-td" colspan="${emptyColspan}">Nothing to show</td></tr>`;
+      // group
+      const groups = {};
+      const order  = [];
+      items.forEach(item => {
+        const key = groupKeyFn(item);
+        if (!groups[key]) { groups[key] = []; order.push(key); }
+        groups[key].push(item);
+      });
+      return order.map(key => {
+        const label = groupLabelFn(key, groups[key]);
+        const headerRow = `<tr class="lot-header-row"><td colspan="${emptyColspan}">${label}</td></tr>`;
+        return headerRow + groups[key].map(rowFn).join('');
+      }).join('');
+    }
+
+    function renderRolls() {
+      const b = document.getElementById('rollsBody');
+      const { company, product, view } = _getInvFilters();
+
+      let rolls = inv.rolls;
+      if (company)  rolls = rolls.filter(r => r.company === company);
+      if (product)  rolls = rolls.filter(r => r.productId === product);
+
+      const rowFn = r => {
+        const rem = getRemY(r);
+        const pct = Math.round((rem / r.y) * 100);
+        const sc = r.status === 'ONGOING' ? 'badge-ongoing' : 'badge-sealed';
+        const prodName = r.productId ? getProductLabel(r.productId) : '&mdash;';
+        const dotCls = rem < 0.01 ? 'used' : 'active';
+        const lotTag = r.lotCode ? `<span style="font-size:10px;color:var(--g500);font-family:'Courier Prime',monospace">${r.lotCode}</span>` : '&mdash;';
+        return `<tr>
+      <td><span class="badge ${sc}">${r.status}</span></td>
+      <td><button class="btn-eye" onclick="openViz('${r.id}')">&#128065;</button></td>
+      <td><span style="display:inline-flex;align-items:center;gap:4px">${r.code}<span class="usage-dot ${dotCls}" title="${dotCls === 'used' ? 'Fully used' : 'Has remaining'}"></span></span></td>
+      <td>${lotTag}</td>
+      <td>${r.company}</td>
+      <td style="font-size:12px;color:var(--g700);max-width:180px">${prodName}</td>
+      <td class="dim-mono">${r.y}&times;${r.x}m &nbsp;<span style="color:#999;font-size:11px">(${rem.toFixed(1)}m rem ${pct}%)</span></td>
+      <td><button class="btn-order" onclick="openOrderModal('${r.id}','Roll')">Order</button></td>
+      <td><button class="btn-eye" onclick="openEditSizeModal('${r.id}')" title="Edit Size" style="color:var(--g700)">&#9998;</button></td>
+      <td><button class="btn-danger" onclick="deleteRoll('${r.id}')">&#128465;</button></td>
+    </tr>`;
+      };
+
+      const COLS = 10;
+      if (view === 'lot') {
+        b.innerHTML = _makeGroupRows(rolls,
+          r => r.lotCode || '(no lot)',
+          (key, items) => `LOT: ${key} &nbsp;&mdash;&nbsp; ${items.length} piece(s)`,
+          rowFn, COLS);
+      } else if (view === 'product') {
+        b.innerHTML = _makeGroupRows(rolls,
+          r => r.productId || 'none',
+          (key) => key === 'none' ? '(no product)' : getProductLabel(key),
+          rowFn, COLS);
+      } else {
+        b.innerHTML = rolls.length
+          ? rolls.map(rowFn).join('')
+          : `<tr><td class="empty-td" colspan="${COLS}">No rolls yet</td></tr>`;
+      }
+    }
+
+    function renderFelts() {
+      const b = document.getElementById('feltsBody');
+      const { company, product, view } = _getInvFilters();
+
+      let felts = inv.felts;
+      if (company) felts = felts.filter(f => f.company === company);
+      if (product) felts = felts.filter(f => f.productId === product);
+
+      const rowFn = f => {
+        const dotCls = (f.units || 0) === 0 ? 'used' : 'active';
+        const lotTag = f.lotCode ? `<span style="font-size:10px;color:var(--g500);font-family:'Courier Prime',monospace">${f.lotCode}</span>` : '&mdash;';
+        return `<tr>
+    <td><span style="display:inline-flex;align-items:center;gap:4px">${f.code}<span class="usage-dot ${dotCls}" title="${dotCls === 'used' ? 'Fully used' : 'Has stock'}"></span></span></td>
+    <td>${lotTag}</td>
+    <td>${f.company}</td>
+    <td style="font-size:12px;color:var(--g700);max-width:180px">${f.productId ? getProductLabel(f.productId) : '&mdash;'}</td>
+    <td>${f.units}</td>
+    <td style="font-size:12px;color:${f.location ? 'var(--black)' : 'var(--g300)'}">${f.location || '&mdash;'}</td>
+    <td><button class="btn-order" onclick="openOrderModal('${f.id}','Felt')">Order</button></td>
+    <td><button class="btn-danger" onclick="deleteFelt('${f.id}')">&#128465;</button></td>
+  </tr>`;
+      };
+
+      const COLS = 8;
+      if (view === 'lot') {
+        b.innerHTML = _makeGroupRows(felts,
+          f => f.lotCode || '(no lot)',
+          (key, items) => `LOT: ${key} &nbsp;&mdash;&nbsp; ${items.length} piece(s)`,
+          rowFn, COLS);
+      } else if (view === 'product') {
+        b.innerHTML = _makeGroupRows(felts,
+          f => f.productId || 'none',
+          (key) => key === 'none' ? '(no product)' : getProductLabel(key),
+          rowFn, COLS);
+      } else {
+        b.innerHTML = felts.length
+          ? felts.map(rowFn).join('')
+          : `<tr><td class="empty-td" colspan="${COLS}">No felts yet</td></tr>`;
+      }
+    }
+
+    function deleteRoll(id) { if (!confirm('Delete this roll?')) return; inv.rolls = inv.rolls.filter(r => String(r.id) !== String(id)); sv(); renderRolls(); }
+    function deleteFelt(id) { if (!confirm('Delete this felt?')) return; inv.felts = inv.felts.filter(f => String(f.id) !== String(id)); sv(); renderFelts(); }
+
+    // ── EDIT ROLL SIZE ──
+    let _editSizeRollId = null;
+    function openEditSizeModal(id) {
+      const roll = inv.rolls.find(r => String(r.id) === String(id));
+      if (!roll) return;
+      _editSizeRollId = id;
+      document.getElementById('editSizeCode').textContent = roll.code;
+      document.getElementById('editSizeY').value = roll.y;
+      document.getElementById('editSizeX').value = roll.x;
+      document.getElementById('editSizeErr').style.display = 'none';
+      document.getElementById('editSizeModal').classList.add('open');
+    }
+    function closeEditSizeModal() { document.getElementById('editSizeModal').classList.remove('open'); _editSizeRollId = null; }
+    function saveEditSize() {
+      const roll = inv.rolls.find(r => String(r.id) === String(_editSizeRollId));
+      if (!roll) return;
+      const y = parseFloat(document.getElementById('editSizeY').value) || 0;
+      const x = parseFloat(document.getElementById('editSizeX').value) || 0;
+      const errEl = document.getElementById('editSizeErr');
+      if (y <= 0 || x <= 0) { errEl.textContent = 'Y and X must be greater than 0.'; errEl.style.display = 'block'; return; }
+      roll.y = y;
+      roll.x = x;
+      sv(); closeEditSizeModal(); renderRolls();
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+      const esm = document.getElementById('editSizeModal');
+      if (esm) esm.addEventListener('click', e => { if (e.target === esm) closeEditSizeModal(); });
+    });
+
+    function renderOrders() {
+      const b = document.getElementById('ordersBody');
+      if (!inv.orders.length) { b.innerHTML = `<tr><td class="empty-td" colspan="10">No orders yet</td></tr>`; return; }
+      const cl = { TL: 'Top-Left', TR: 'Top-Right', BL: 'Bottom-Left', BR: 'Bottom-Right' };
+      b.innerHTML = inv.orders.map(o => {
+        const statusClass = 'badge-' + o.status.toLowerCase().replace(' ', '-');
+        const itemCount = o.items && o.items.length > 1 ? o.items.length : 0;
+        const dims = itemCount ? `${itemCount} items` : (o.type === 'Roll' ? `${o.y}&times;${o.x}m` : `${o.units} units`);
+        const corner = o.corner ? cl[o.corner] : '&mdash;';
+        const price = o.totalPrice ? `&#8377;${o.totalPrice.toFixed(2)}` : '&mdash;';
+        const approveBtn = o.status === 'PENDING'
+          ? `<button class="btn btn-black" style="padding:4px 10px;font-size:11px;background:#1a5fba" onclick="approveOrder('${o.id}')">&check; Approve</button>`
+          : '';
+        const fulfilBtn = o.status === 'APPROVED'
+          ? `<button class="btn btn-black" style="padding:4px 10px;font-size:11px" onclick="fulfillOrder('${o.id}')">Fulfil</button>`
+          : '';
+        // Reverse button for BOTH Roll and Felt fulfilled orders
+        const reverseBtn = o.status === 'FULFILLED'
+          ? (o.type === 'Felt'
+            ? `<button class="btn-reverse" onclick="openReversalModal('${o.id}')" title="Reverse this felt sale">&#8617; Reverse</button>`
+            : `<button class="btn-reverse" onclick="openRollReversalModal('${o.id}')" title="Reverse this belt order">&#8617; Reverse</button>`)
+          : '';
+        return `<tr>
+      <td class="dim-mono" style="font-size:12px">${o.id}</td>
+      <td><strong>${o.customer}</strong><br><span style="font-size:11px;color:#777">${o.address || ''}</span></td>
+      <td><span class="badge ${o.type === 'Roll' ? 'badge-ongoing' : 'badge-sealed'}">${o.type}</span></td>
+      <td class="dim-mono">${o.code}</td>
+      <td class="dim-mono">${dims}</td>
+      <td style="font-size:12px">${corner}</td>
+      <td class="dim-mono">${price}</td>
+      <td><span class="badge ${statusClass}">${o.status}</span></td>
+      <td style="font-size:12px;color:#777">${o.date}</td>
+      <td style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">
+        ${approveBtn}${fulfilBtn}${reverseBtn}
+        <button class="btn-outline" style="padding:4px 10px;font-size:11px" onclick="downloadBillForOrder('${o.id}')">&#128196; Bill</button>
+        <button class="btn-danger" onclick="deleteOrder('${o.id}')">&#128465;</button>
+      </td>
+    </tr>`;
+      }).join('');
+    }
+
+    function deleteOrder(id) { if (!confirm('Delete this order?')) return; inv.orders = inv.orders.filter(o => String(o.id) !== String(id)); sv(); renderOrders(); }
+
+    function downloadBillForOrder(oid) {
+      const order = inv.orders.find(x => x.id === oid);
+      if (!order) return alert('Order not found');
+      let company = 'Bombino';
+      if (order.type === 'Roll') {
+        const roll = inv.rolls.find(r => r.id === order.rollId);
+        if (roll) company = roll.company;
+      } else {
+        const felt = inv.felts.find(f => f.id === order.feltId);
+        if (felt) company = felt.company;
+      }
+      generateBillPDF(order, company);
+    }
+
+    function fulfillOrder(oid) {
+      const o = inv.orders.find(x => x.id === oid);
+      if (!o || o.status !== 'APPROVED') return;
+
+      // Support both new multi-item orders (o.items[]) and old single-item orders
+      const items = o.items && o.items.length ? o.items : [{
+        type: o.type, itemId: o.type === 'Roll' ? o.rollId : o.feltId,
+        code: o.code, y: o.y, x: o.x, corner: o.corner, units: o.units
+      }];
+
+      for (const item of items) {
+        if (item.type === 'Roll') {
+          const roll = inv.rolls.find(r => r.id === item.itemId);
+          if (!roll) return alert('Roll not found: ' + item.code);
+          if (!canFitCut(roll, item.y, item.x, 1, item.corner)) return alert(`Not enough fabric space for ${item.y}m \u00d7 ${item.x}m cut on ${item.code}.`);
+          roll.cuts.push({ id: Date.now() + '', y: item.y, x: item.x, corner: item.corner, customer: o.customer, date: o.date, orderId: oid });
+          if (roll.status === 'SEAL PACKED') roll.status = 'ONGOING';
+        } else {
+          const felt = inv.felts.find(f => f.id === item.itemId);
+          if (!felt) return alert('Felt not found: ' + item.code);
+          if (item.units > felt.units) return alert(`Not enough units for ${item.code}. Need ${item.units}, have ${felt.units}.`);
+          felt.units -= item.units;
+        }
+      }
+
+      o.status = 'FULFILLED';
+      const billId = 'BILL-' + String(inv.bills.length + 1).padStart(3, '0');
+      inv.bills.push({
+        id: billId, type: o.type, customer: o.customer, address: o.address,
+        code: o.code, totalPrice: o.totalPrice, date: o.date, orderId: oid
+      });
+      addNotification({
+        forRole: 'Owner',
+        title: 'Order Fulfilled \u2714',
+        body: `Order ${o.id} for ${o.customer} (${items.length} item(s)) has been fulfilled by the warehouse.`,
+      });
+      sv(); renderOrders(); renderRolls(); renderFelts();
+    }
+
+    function approveOrder(oid) {
+      const o = inv.orders.find(x => x.id === oid);
+      if (!o || o.status !== 'PENDING') return;
+      o.status = 'APPROVED';
+      const itemCount = (o.items && o.items.length) ? o.items.length : 1;
+      addNotification({
+        forRole: 'Warehouse Manager',
+        title: 'New Order to Fulfil \u2615',
+        body: `Order ${o.id} \u2014 ${o.customer} | ${itemCount} item(s) | \u20b9${(o.totalPrice||0).toFixed(2)}. Please fulfil the order and print the bill.`,
+      });
+      sv(); renderOrders();
+    }
+
+    // ── NOTIFICATIONS ──
+    function addNotification({ forRole, title, body }) {
+      inv.notifications.unshift({
+        id: 'N' + Date.now(),
+        forRole,
+        title,
+        body,
+        read: false,
+        timestamp: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+      });
+      sv();
+      renderNotifBadge();
+    }
+
+    function myNotifications() {
+      if (!currentUser.role) return [];
+      return inv.notifications.filter(n => n.forRole === currentUser.role);
+    }
+
+    function renderNotifBadge() {
+      const unread = myNotifications().filter(n => !n.read).length;
+      const badge = document.getElementById('notifBadge');
+      if (badge) {
+        badge.style.display = unread > 0 ? 'flex' : 'none';
+        badge.textContent = unread > 9 ? '9+' : unread;
+      }
+    }
+
+    function renderNotifList() {
+      const list = document.getElementById('notifList');
+      const notifs = myNotifications();
+      if (!notifs.length) {
+        list.innerHTML = '<div class="notif-empty">&#128276; No notifications yet</div>';
+        return;
+      }
+      list.innerHTML = notifs.map(n => `
+        <div class="notif-item ${n.read ? '' : 'unread'}">
+          <div class="notif-item-title">
+            ${!n.read ? '<span class="notif-dot"></span>' : ''}
+            ${n.title}
+          </div>
+          <div class="notif-item-body">${n.body}</div>
+          <div class="notif-item-time">${n.timestamp}</div>
+        </div>
+      `).join('');
+    }
+
+    function toggleNotifPanel() {
+      const panel = document.getElementById('notifPanel');
+      const overlay = document.getElementById('notifOverlay');
+      const isOpen = panel.classList.contains('open');
+      if (isOpen) {
+        closeNotifPanel();
+      } else {
+        panel.classList.add('open');
+        overlay.classList.add('open');
+        // Mark all as read when opened
+        myNotifications().forEach(n => n.read = true);
+        sv();
+        renderNotifBadge();
+        renderNotifList();
+      }
+    }
+
+    function closeNotifPanel() {
+      document.getElementById('notifPanel').classList.remove('open');
+      document.getElementById('notifOverlay').classList.remove('open');
+    }
+
+    function markAllRead() {
+      myNotifications().forEach(n => n.read = true);
+      sv();
+      renderNotifBadge();
+      renderNotifList();
+    }
+
+    // ── CLIENTS ──
+    function renderClients() {
+      const rb = document.getElementById('rollClientsBody');
+      const fb = document.getElementById('feltClientsBody');
+      rb.innerHTML = inv.clients.rolls.length ? inv.clients.rolls.map(c => `<tr>
+    <td><strong>${c.name}</strong></td>
+    <td style="font-size:12px;color:#555">${c.address || '&mdash;'}</td>
+    <td style="font-size:12px;color:#555">${c.state || '&mdash;'}</td>
+    <td class="dim-mono" style="font-size:12px">${c.gstin || '&mdash;'}</td>
+    <td class="dim-mono">&#8377;${(c.ratePerSqm || 0).toFixed(2)}/m&#178;</td>
+    <td style="display:flex;gap:4px;align-items:center">
+      <button class="btn-eye" onclick="editClient('Roll','${c.id}')" title="Edit">&#9998;</button>
+      <button class="btn-danger" onclick="deleteClient('Roll','${c.id}')">&#128465;</button>
+    </td>
+  </tr>`).join('') : `<tr><td class="empty-td" colspan="6">No roll clients yet</td></tr>`;
+      fb.innerHTML = inv.clients.felts.length ? inv.clients.felts.map(c => `<tr>
+    <td><strong>${c.name}</strong></td>
+    <td style="font-size:12px;color:#555">${c.address || '&mdash;'}</td>
+    <td style="font-size:12px;color:#555">${c.state || '&mdash;'}</td>
+    <td class="dim-mono" style="font-size:12px">${c.gstin || '&mdash;'}</td>
+    <td class="dim-mono">&#8377;${(c.totalRate || 0).toFixed(2)}</td>
+    <td class="dim-mono">${c.feltCode || '&mdash;'}</td>
+    <td style="display:flex;gap:4px;align-items:center">
+      <button class="btn-eye" onclick="editClient('Felt','${c.id}')" title="Edit">&#9998;</button>
+      <button class="btn-danger" onclick="deleteClient('Felt','${c.id}')">&#128465;</button>
+    </td>
+  </tr>`).join('') : `<tr><td class="empty-td" colspan="7">No felt clients yet</td></tr>`;
+    }
+    function deleteClient(type, id) {
+      if (!confirm('Delete this client?')) return;
+      if (type === 'Roll') inv.clients.rolls = inv.clients.rolls.filter(c => c.id !== id);
+      else inv.clients.felts = inv.clients.felts.filter(c => c.id !== id);
+      sv(); renderClients();
+    }
+
+    let _clientModalType = 'Roll', _clientEditId = null;
+    function openClientModal(type) {
+      _clientModalType = type;
+      _clientEditId = null;
+      document.getElementById('clientModalTitle').textContent = 'Add ' + type + ' Client';
+      document.getElementById('clientSaveBtn').textContent = 'Save Client';
+      document.getElementById('cName').value = '';
+      document.getElementById('cAddr').value = '';
+      document.getElementById('cState').value = '';
+      document.getElementById('cGstin').value = '';
+      document.getElementById('cRollRate').value = '0';
+      document.getElementById('cFeltRate').value = '0';
+      document.getElementById('cFeltCode').value = '';
+      document.getElementById('clientErr').style.display = 'none';
+      document.getElementById('cRollRateWrap').style.display = type === 'Roll' ? '' : 'none';
+      document.getElementById('cFeltRateWrap').style.display = type === 'Felt' ? '' : 'none';
+      document.getElementById('cFeltCodeWrap').style.display = type === 'Felt' ? '' : 'none';
+      document.getElementById('clientModal').classList.add('open');
+    }
+
+    function editClient(type, id) {
+      const clients = type === 'Roll' ? inv.clients.rolls : inv.clients.felts;
+      const c = clients.find(x => x.id === id);
+      if (!c) return;
+      _clientModalType = type;
+      _clientEditId = id;
+      document.getElementById('clientModalTitle').textContent = 'Edit ' + type + ' Client';
+      document.getElementById('clientSaveBtn').textContent = 'Update Client';
+      document.getElementById('cName').value = c.name || '';
+      document.getElementById('cAddr').value = c.address || '';
+      document.getElementById('cState').value = c.state || '';
+      document.getElementById('cGstin').value = c.gstin || '';
+      document.getElementById('cRollRate').value = type === 'Roll' ? (c.ratePerSqm || 0) : '0';
+      document.getElementById('cFeltRate').value = type === 'Felt' ? (c.totalRate || 0) : '0';
+      document.getElementById('cFeltCode').value = type === 'Felt' ? (c.feltCode || '') : '';
+      document.getElementById('clientErr').style.display = 'none';
+      document.getElementById('cRollRateWrap').style.display = type === 'Roll' ? '' : 'none';
+      document.getElementById('cFeltRateWrap').style.display = type === 'Felt' ? '' : 'none';
+      document.getElementById('cFeltCodeWrap').style.display = type === 'Felt' ? '' : 'none';
+      document.getElementById('clientModal').classList.add('open');
+    }
+    function closeClientModal() { document.getElementById('clientModal').classList.remove('open'); }
+    document.getElementById('clientModal').addEventListener('click', e => { if (e.target === document.getElementById('clientModal')) closeClientModal(); });
+
+    function saveClient() {
+      const name = document.getElementById('cName').value.trim();
+      const addr = document.getElementById('cAddr').value.trim();
+      const state = document.getElementById('cState').value.trim();
+      const gstin = document.getElementById('cGstin').value.trim();
+      const errEl = document.getElementById('clientErr');
+      if (!name) { errEl.textContent = 'Name is required.'; errEl.style.display = 'block'; return; }
+      if (_clientModalType === 'Roll') {
+        const rate = parseFloat(document.getElementById('cRollRate').value) || 0;
+        if (rate <= 0) { errEl.textContent = 'Rate per m\u00b2 must be > 0.'; errEl.style.display = 'block'; return; }
+        if (_clientEditId) {
+          const c = inv.clients.rolls.find(x => x.id === _clientEditId);
+          if (c) Object.assign(c, { name, address: addr, state, gstin, ratePerSqm: rate });
+        } else {
+          inv.clients.rolls.push({ id: 'rc' + Date.now(), name, address: addr, state, gstin, ratePerSqm: rate });
+        }
+      } else {
+        const rate = parseFloat(document.getElementById('cFeltRate').value) || 0;
+        if (rate <= 0) { errEl.textContent = 'Rate must be > 0.'; errEl.style.display = 'block'; return; }
+        const feltCode = document.getElementById('cFeltCode').value.trim();
+        if (_clientEditId) {
+          const c = inv.clients.felts.find(x => x.id === _clientEditId);
+          if (c) Object.assign(c, { name, address: addr, state, gstin, totalRate: rate, feltCode });
+        } else {
+          inv.clients.felts.push({ id: 'fc' + Date.now(), name, address: addr, state, gstin, totalRate: rate, feltCode });
+        }
+      }
+      sv(); closeClientModal(); renderClients();
+    }
+
+    // ── ADD LOT MODAL ──
+    function openAddLotModal(type) {
+      document.getElementById('addModalTitle').textContent = 'Add Lot — ' + (type === 'Roll' ? 'Belt / Roll' : 'Felt');
+      document.getElementById('addType').value = type;
+      document.getElementById('addLotCode').value = '';
+      document.getElementById('addErr').style.display = 'none';
+      _populateProductDropdown(type);
+      document.getElementById('addProduct').value = '';
+      _buildLotTable(type);
+      _addLotRow(type);
+      document.getElementById('addModal').classList.add('open');
+    }
+    // Keep backward compat with any remaining openAddModal calls
+    function openAddModal(type) { openAddLotModal(type); }
+    function closeAdd() { document.getElementById('addModal').classList.remove('open'); }
+
+    function onAddTypeChange() {
+      const type = document.getElementById('addType').value;
+      _populateProductDropdown(type);
+      document.getElementById('addProduct').value = '';
+      _buildLotTable(type);
+    }
+    function onAddProductChange() {}
+
+    function _buildLotTable(type) {
+      const isRoll = type === 'Roll';
+      const head = document.getElementById('lotItemsHead');
+      head.innerHTML = isRoll
+        ? `<th>#</th><th>Item Code *</th><th>Y Length (m) *</th><th>X Width (m) *</th><th></th>`
+        : `<th>#</th><th>Item Code *</th><th>Units *</th><th></th>`;
+      document.getElementById('lotItemsBody').innerHTML = '';
+    }
+
+    let _lotRowCount = 0;
+    function _addLotRow(type) {
+      const isRoll = (type || document.getElementById('addType').value) === 'Roll';
+      const tbody = document.getElementById('lotItemsBody');
+      const idx = ++_lotRowCount;
+      const tr = document.createElement('tr');
+      tr.id = `lotRow_${idx}`;
+      tr.innerHTML = isRoll
+        ? `<td style="color:var(--g500);width:32px">${idx}</td>
+           <td><input type="text" placeholder="e.g. BR-${String(idx).padStart(3,'0')}" class="lot-code-input"></td>
+           <td><input type="number" step="0.1" min="0" placeholder="100" class="lot-y-input"></td>
+           <td><input type="number" step="0.01" min="0" placeholder="1.9" class="lot-x-input"></td>
+           <td><button type="button" onclick="removeLotRow('lotRow_${idx}')" style="background:none;border:none;cursor:pointer;color:var(--red);font-size:15px">&#10005;</button></td>`
+        : `<td style="color:var(--g500);width:32px">${idx}</td>
+           <td><input type="text" placeholder="e.g. FT-${String(idx).padStart(3,'0')}" class="lot-code-input"></td>
+           <td><input type="number" step="1" min="0" placeholder="10" class="lot-u-input"></td>
+           <td><button type="button" onclick="removeLotRow('lotRow_${idx}')" style="background:none;border:none;cursor:pointer;color:var(--red);font-size:15px">&#10005;</button></td>`;
+      tbody.appendChild(tr);
+    }
+    function addLotRow() { _addLotRow(); }
+    function removeLotRow(id) {
+      const el = document.getElementById(id);
+      if (el && document.getElementById('lotItemsBody').children.length > 1) el.remove();
+    }
+
+    function saveLot() {
+      const type      = document.getElementById('addType').value;
+      const lotCode   = document.getElementById('addLotCode').value.trim();
+      const company   = document.getElementById('addCompany').value;
+      const productId = document.getElementById('addProduct').value || null;
+      const isRoll    = type === 'Roll';
+      const errEl     = document.getElementById('addErr');
+      const showErr   = msg => { errEl.textContent = msg; errEl.style.display = 'block'; };
+
+      if (!lotCode) return showErr('Lot Code is required.');
+      // Check uniqueness
+      const existingCodes = [...inv.rolls, ...inv.felts].map(x => x.lotCode).filter(Boolean);
+      if (existingCodes.includes(lotCode) && !confirm(`Lot code "${lotCode}" already exists. Add to it anyway?`)) return;
+
+      const rows = document.getElementById('lotItemsBody').querySelectorAll('tr');
+      if (!rows.length) return showErr('Add at least one item row.');
+
+      const items = [];
+      for (const row of rows) {
+        const code = row.querySelector('.lot-code-input').value.trim();
+        if (!code) return showErr('Each row must have an item code.');
+        if (isRoll) {
+          const y = parseFloat(row.querySelector('.lot-y-input').value) || 0;
+          const x = parseFloat(row.querySelector('.lot-x-input').value) || 0;
+          if (y <= 0 || x <= 0) return showErr(`Row "${code}": Y and X must be > 0.`);
+          items.push({ code, y, x });
+        } else {
+          const units = parseInt(row.querySelector('.lot-u-input').value) || 0;
+          if (units <= 0) return showErr(`Row "${code}": units must be > 0.`);
+          items.push({ code, units });
+        }
+      }
+
+      items.forEach(item => {
+        const id = Date.now() + '_' + Math.random().toString(36).slice(2,6);
+        if (isRoll) {
+          inv.rolls.push({ id, code: item.code, company, y: item.y, x: item.x, status: 'SEAL PACKED', cuts: [], productId, lotCode });
+        } else {
+          inv.felts.push({ id, code: item.code, company, units: item.units, productId, lotCode });
+        }
+      });
+
+      sv(); closeAdd(); renderAll();
+    }
+
+    // Old saveItem kept for compatibility
+    function saveItem() { saveLot(); }
+
+    document.getElementById('addModal').addEventListener('click', e => { if (e.target === document.getElementById('addModal')) closeAdd(); });
+
+    // Populate product filter dropdown on load
+    (function initProductFilter() {
+      const sel = document.getElementById('filterProduct');
+      if (!sel) return;
+      PRODUCTS.forEach(p => { sel.innerHTML += `<option value="${p.id}">${p.name}</option>`; });
+    })();
+
+    // ── ORDER MODAL ──
+    let oType = 'Roll', oSelectedCorner = 'TL', oPreviewCut = null;
+
+    // ── MULTI-ITEM STAGING ──
+    let pendingOrderItems = []; // [{type,itemId,code,y,x,corner,units,ratePerSqm,totalPrice,company}]
+
+    function renderPendingItems() {
+      const wrap = document.getElementById('oItemsList');
+      const body = document.getElementById('oItemsBody');
+      const totalEl = document.getElementById('oItemsTotal');
+      if (!pendingOrderItems.length) { wrap.style.display = 'none'; return; }
+      wrap.style.display = '';
+      const grandTotal = pendingOrderItems.reduce((s, it) => s + it.totalPrice, 0);
+      totalEl.textContent = '\u20b9' + grandTotal.toFixed(2);
+      body.innerHTML = pendingOrderItems.map((it, i) => {
+        const detail = it.type === 'Roll'
+          ? `${it.y}m \u00d7 ${it.x}m (${it.corner || 'TL'}) — \u20b9${it.ratePerSqm ? it.ratePerSqm.toFixed(2)+'/m\u00b2' : it.totalPrice.toFixed(2)}`
+          : `${it.units} unit(s) — \u20b9${it.totalPrice.toFixed(2)}`;
+        return `<tr style="border-top:1px solid #f0d0d0;">
+          <td style="padding:4px 6px; color:#777;">${i+1}</td>
+          <td style="padding:4px 6px; font-weight:600;">${it.code} <span style="font-size:10px;color:#777;">(${it.type})</span></td>
+          <td style="padding:4px 6px; font-size:10.5px; color:#444;">${detail}</td>
+          <td style="padding:4px 6px; text-align:right; font-weight:700;">\u20b9${it.totalPrice.toFixed(2)}</td>
+          <td style="padding:4px 6px;"><button onclick="removePendingItem(${i})" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:14px;" title="Remove">\u00d7</button></td>
+        </tr>`;
+      }).join('');
+    }
+
+    function removePendingItem(i) {
+      pendingOrderItems.splice(i, 1);
+      renderPendingItems();
+    }
+
+    function addItemToBill() {
+      const errEl = document.getElementById('addItemErr');
+      const showErr = m => { errEl.textContent = m; errEl.style.display = 'block'; };
+      errEl.style.display = 'none';
+
+      const currentType = document.querySelector('input[name="oItemType"]:checked')?.value || oType;
+      const itemId = document.getElementById('oItem').value;
+      if (!itemId) return showErr('Select a ' + currentType + ' first.');
+
+      const isExisting = document.getElementById('oClientExisting').checked;
+      let totalPrice = 0, ratePerSqm = 0;
+
+      if (currentType === 'Roll') {
+        const roll = inv.rolls.find(r => r.id === itemId);
+        const y = parseFloat(document.getElementById('oY').value) || 0;
+        const x = parseFloat(document.getElementById('oX').value) || 0;
+        if (y <= 0 || x <= 0) return showErr('Enter valid Y and X dimensions.');
+        if (x > roll.x) return showErr(`X (${x}m) exceeds roll width (${roll.x}m).`);
+        // Check space including already-staged cuts from this roll
+        const stagedCutsOnRoll = pendingOrderItems
+          .filter(it => it.type === 'Roll' && it.itemId === itemId)
+          .map(it => ({ y: it.y, x: it.x, corner: it.corner }));
+        const allCuts = [...(roll.cuts || []), ...stagedCutsOnRoll, { y, x, corner: oSelectedCorner }];
+        const testRoll = { ...roll, cuts: allCuts.slice(0, -1) };
+        if (!canFitCut(testRoll, y, x, 1, oSelectedCorner)) return showErr(`Not enough fabric space for ${y}m \u00d7 ${x}m cut.`);
+
+        const area = y * x;
+        if (isExisting) {
+          ratePerSqm = parseFloat(document.getElementById('oPrice').value) || 0;
+          totalPrice = area * ratePerSqm;
+        } else {
+          totalPrice = parseFloat(document.getElementById('oPrice').value) || 0;
+          ratePerSqm = area > 0 ? totalPrice / area : 0;
+        }
+        pendingOrderItems.push({ type: 'Roll', itemId, code: roll.code, y, x, corner: oSelectedCorner, ratePerSqm, totalPrice, company: roll.company });
+      } else {
+        const felt = inv.felts.find(f => f.id === itemId);
+        const units = parseInt(document.getElementById('oUnits').value) || 1;
+        // Check units including already-staged
+        const stagedUnits = pendingOrderItems.filter(it => it.type === 'Felt' && it.itemId === itemId).reduce((s, it) => s + it.units, 0);
+        if (units + stagedUnits > felt.units) return showErr(`Not enough units. Have ${felt.units}, staged ${stagedUnits}, requesting ${units}.`);
+        totalPrice = parseFloat(document.getElementById('oPrice').value) || 0;
+        pendingOrderItems.push({ type: 'Felt', itemId, code: felt.code, units, totalPrice, company: felt.company });
+      }
+
+      // Reset item form for next addition
+      document.getElementById('oItem').value = '';
+      document.getElementById('oY').value = '0';
+      document.getElementById('oX').value = '0';
+      document.getElementById('oUnits').value = '1';
+      document.getElementById('oPrice').value = '0';
+      document.getElementById('oInfoWrap').style.display = 'none';
+      document.getElementById('oRateInfoWrap').style.display = 'none';
+      oPreviewCut = null;
+      renderPendingItems();
+    }
+
+    function onItemTypeChange() {
+      const t = document.querySelector('input[name="oItemType"]:checked')?.value || 'Roll';
+      oType = t;
+      document.getElementById('oItemLabel').textContent = t + ' *';
+      document.getElementById('oRollSection').style.display = t === 'Roll' ? 'block' : 'none';
+      document.getElementById('oUnitsWrap').style.display = t === 'Felt' ? '' : 'none';
+      // Repopulate product dropdown
+      const sel = document.getElementById('oItem');
+      sel.innerHTML = '<option value="">-- Select ' + t + ' --</option>';
+      const list = t === 'Roll' ? inv.rolls : inv.felts;
+      list.forEach(it => {
+        const rem = t === 'Roll' ? ` (${getRemY(it).toFixed(1)}m rem)` : '';
+        sel.innerHTML += `<option value="${it.id}">${it.code}${rem}</option>`;
+      });
+      document.getElementById('oInfoWrap').style.display = 'none';
+      document.getElementById('oRateInfoWrap').style.display = 'none';
+    }
+
+    function openOrderModal(itemId, type) {
+      oType = type;
+      pendingOrderItems = [];
+      oSelectedCorner = 'TL';
+      oPreviewCut = null;
+      document.getElementById('oCust').value = '';
+      document.getElementById('oAddr').value = '';
+      document.getElementById('oState').value = '';
+      document.getElementById('oGstin').value = '';
+      document.getElementById('oPrice').value = '0';
+      document.getElementById('oY').value = '0';
+      document.getElementById('oX').value = '0';
+      document.getElementById('oUnits').value = '1';
+      document.getElementById('orderErr').style.display = 'none';
+      document.getElementById('addItemErr').style.display = 'none';
+      document.getElementById('oInfoWrap').style.display = 'none';
+      document.getElementById('oRateInfoWrap').style.display = 'none';
+      document.getElementById('orderModalSub').textContent = type + ' Order';
+      document.getElementById('oItemLabel').textContent = type + ' *';
+      document.getElementById('oRollSection').style.display = type === 'Roll' ? 'block' : 'none';
+      document.getElementById('oUnitsWrap').style.display = type === 'Felt' ? '' : 'none';
+      // Set item type radio
+      document.getElementById(type === 'Roll' ? 'oItemTypeRoll' : 'oItemTypeFelt').checked = true;
+      renderPendingItems();
+
+      // Populate items dropdown
+      const sel = document.getElementById('oItem');
+      sel.innerHTML = '<option value="">-- Select ' + type + ' --</option>';
+      const list = type === 'Roll' ? inv.rolls : inv.felts;
+      list.forEach(it => {
+        const rem = type === 'Roll' ? ` (${getRemY(it).toFixed(1)}m rem)` : '';
+        sel.innerHTML += `<option value="${it.id}">${it.code}${rem}</option>`;
+      });
+      if (itemId) { sel.value = itemId; onOrderItemChange(); }
+
+      // Populate client dropdown
+      _populateClientDropdown(type);
+
+      // Default to existing if clients exist, else new
+      const hasClients = (type === 'Roll' ? inv.clients.rolls : inv.clients.felts).length > 0;
+      document.getElementById('oClientExisting').checked = hasClients;
+      document.getElementById('oClientNew').checked = !hasClients;
+      onClientTypeChange();
+
+      oUpdateCornerDots();
+      document.getElementById('orderModal').classList.add('open');
+      if (itemId && type === 'Roll') setTimeout(() => oDrawViz(), 80);
+    }
+
+    function _populateClientDropdown(type) {
+      const sel = document.getElementById('oClientSel');
+      sel.innerHTML = '<option value="">-- Select Client --</option>';
+      const clients = type === 'Roll' ? inv.clients.rolls : inv.clients.felts;
+      clients.forEach(c => {
+        const info = type === 'Roll' ? ` (&#8377;${c.ratePerSqm}/m\u00b2)` : `(&#8377;${c.totalRate})`;
+        sel.innerHTML += `<option value="${c.id}">${c.name} ${info}</option>`;
+      });
+    }
+
+    function onClientTypeChange() {
+      const isExisting = document.getElementById('oClientExisting').checked;
+      document.getElementById('oExistClientWrap').style.display = isExisting ? '' : 'none';
+      if (!isExisting) {
+        // New client — clear auto-filled fields and make them editable
+        document.getElementById('oClientSel').value = '';
+        document.getElementById('oCust').value = '';
+        document.getElementById('oAddr').value = '';
+        document.getElementById('oState').value = '';
+        document.getElementById('oGstin').value = '';
+        ['oCust','oAddr','oState','oGstin'].forEach(id => {
+          const el = document.getElementById(id);
+          el.readOnly = false;
+          el.classList.remove('ro-field');
+        });
+        document.getElementById('oPriceLbl').textContent = (oType === 'Roll' ? 'Rate / m\u00b2' : 'Total Rate') + ' (\u20b9)';
+        document.getElementById('oPrice').readOnly = false;
+        document.getElementById('oPrice').classList.remove('ro-field');
+        document.getElementById('oRateInfoWrap').style.display = 'none';
+      } else {
+        // Switch to existing — clear and wait for client selection
+        document.getElementById('oClientSel').value = '';
+        document.getElementById('oCust').value = '';
+        document.getElementById('oAddr').value = '';
+        document.getElementById('oState').value = '';
+        document.getElementById('oGstin').value = '';
+        ['oCust','oAddr','oState','oGstin'].forEach(id => {
+          const el = document.getElementById(id);
+          el.readOnly = true;
+          el.classList.add('ro-field');
+        });
+        // Price is always editable — client rate is a starting point, not locked
+        document.getElementById('oPriceLbl').textContent = (oType === 'Roll' ? 'Rate / m\u00b2' : 'Total Rate') + ' (\u20b9) [editable]';
+        document.getElementById('oPrice').readOnly = false;
+        document.getElementById('oPrice').classList.remove('ro-field');
+        document.getElementById('oRateInfoWrap').style.display = 'none';
+      }
+    }
+
+    function _getSelectedClientRate() {
+      // Helper: returns the rate from the currently selected client, or null
+      const isExisting = document.getElementById('oClientExisting').checked;
+      if (!isExisting) return null;
+      const id = document.getElementById('oClientSel').value;
+      if (!id) return null;
+      const clients = oType === 'Roll' ? inv.clients.rolls : inv.clients.felts;
+      const client = clients.find(c => c.id === id);
+      if (!client) return null;
+      return oType === 'Roll' ? client.ratePerSqm : client.totalRate;
+    }
+
+    function onClientSelect() {
+      const id = document.getElementById('oClientSel').value;
+      if (!id) {
+        document.getElementById('oCust').value = '';
+        document.getElementById('oAddr').value = '';
+        document.getElementById('oState').value = '';
+        document.getElementById('oGstin').value = '';
+        ['oCust','oAddr','oState','oGstin'].forEach(id => {
+          document.getElementById(id).readOnly = true;
+          document.getElementById(id).classList.add('ro-field');
+        });
+        document.getElementById('oPrice').value = '0';
+        document.getElementById('oRateInfoWrap').style.display = 'none';
+        return;
+      }
+      const clients = oType === 'Roll' ? inv.clients.rolls : inv.clients.felts;
+      const client = clients.find(c => c.id === id);
+      if (!client) return;
+      document.getElementById('oCust').value = client.name;
+      document.getElementById('oAddr').value = client.address || '';
+      document.getElementById('oState').value = client.state || '';
+      document.getElementById('oGstin').value = client.gstin || '';
+      ['oCust','oAddr','oState','oGstin'].forEach(fid => {
+        const el = document.getElementById(fid);
+        el.readOnly = true;
+        el.classList.add('ro-field');
+      });
+      // Price always editable — client rate pre-fills as a starting point
+      document.getElementById('oPrice').readOnly = false;
+      document.getElementById('oPrice').classList.remove('ro-field');
+      if (oType === 'Roll') {
+        document.getElementById('oPrice').value = client.ratePerSqm.toFixed(2);
+        document.getElementById('oPriceLbl').textContent = 'Rate / m\u00b2 (\u20b9) [editable]';
+        oRefreshTotal();
+      } else {
+        document.getElementById('oPrice').value = client.totalRate.toFixed(2);
+        document.getElementById('oPriceLbl').textContent = 'Total Rate (\u20b9) [editable]';
+        oRefreshTotal();
+      }
+    }
+
+    function oRefreshTotal() {
+      // Show computed total whenever roll + valid dimensions + rate
+      if (oType !== 'Roll') return;
+      const y = parseFloat(document.getElementById('oY').value) || 0;
+      const x = parseFloat(document.getElementById('oX').value) || 0;
+      const rate = parseFloat(document.getElementById('oPrice').value) || 0;
+      const rateInfoWrap = document.getElementById('oRateInfoWrap');
+      if (y > 0 && x > 0 && rate > 0) {
+        const total = (y * x * rate).toFixed(2);
+        document.getElementById('oRateInfo').textContent = `\u20b9${total}  (${y}m \u00d7 ${x}m \u00d7 \u20b9${rate}/m\u00b2)`;
+        rateInfoWrap.style.display = '';
+      } else {
+        rateInfoWrap.style.display = 'none';
+      }
+    }
+
+    function closeOrder() { document.getElementById('orderModal').classList.remove('open'); oPreviewCut = null; pendingOrderItems = []; }
+    document.getElementById('orderModal').addEventListener('click', e => { if (e.target === document.getElementById('orderModal')) closeOrder(); });
+
+    function onOrderItemChange() {
+      const id = document.getElementById('oItem').value;
+      const iw = document.getElementById('oInfoWrap');
+      if (!id) { iw.style.display = 'none'; return; }
+      // Restore client rate if one is selected (so it doesn't stay at 0 after adding prev item)
+      const savedRate = _getSelectedClientRate();
+      if (savedRate !== null) {
+        const currentPrice = parseFloat(document.getElementById('oPrice').value) || 0;
+        if (currentPrice === 0) {
+          document.getElementById('oPrice').value = savedRate.toFixed(2);
+        }
+      }
+      if (oType === 'Roll') {
+        const roll = inv.rolls.find(r => r.id === id);
+        const rem = getRemY(roll);
+        document.getElementById('oInfoText').textContent = `Total: ${roll.y}m \u00d7 ${roll.x}m  |  Remaining: ${rem.toFixed(2)}m \u00d7 ${roll.x}m  |  Cuts: ${(roll.cuts || []).length}`;
+        iw.style.display = '';
+        oRefreshTotal();
+        oDrawViz();
+      } else {
+        const felt = inv.felts.find(f => f.id === id);
+        document.getElementById('oInfoText').textContent = `Available units: ${felt.units}`;
+        iw.style.display = '';
+      }
+    }
+
+    function oSelectCorner(c) { oSelectedCorner = c; oUpdateCornerDots(); oRefreshPreview(); }
+    function oUpdateCornerDots() {
+      ['TL', 'TR', 'BL', 'BR'].forEach(k => { document.getElementById('odot-' + k).classList.toggle('active', k === oSelectedCorner); });
+      const lbls = { TL: 'Top-Left', TR: 'Top-Right', BL: 'Bottom-Left', BR: 'Bottom-Right' };
+      document.getElementById('oCornerInfo').textContent = '\u25b8 ' + lbls[oSelectedCorner] + ' selected';
+    }
+    function oRefreshPreview() {
+      const id = document.getElementById('oItem').value;
+      if (!id || oType !== 'Roll') return;
+      const py = parseFloat(document.getElementById('oY').value) || 0;
+      const px = parseFloat(document.getElementById('oX').value) || 0;
+      oPreviewCut = py > 0 && px > 0 ? { y: py, x: px, corner: oSelectedCorner } : null;
+      oDrawViz();
+    }
+    function oDrawViz() {
+      const canvas = document.getElementById('oVizCanvas');
+      const id = document.getElementById('oItem').value;
+      if (!id || oType !== 'Roll') return;
+      const roll = inv.rolls.find(r => r.id === id);
+      if (!roll) return;
+      document.getElementById('oVizLbl').textContent = `PARENT: ${roll.y}m (Y) \u00d7 ${roll.x}m (X)`;
+      drawRollCanvas(canvas, roll, oSelectedCorner, oPreviewCut, true);
+      renderOExistCuts(roll);
+    }
+    function renderOExistCuts(roll) {
+      const cuts = roll.cuts || [];
+      document.getElementById('oExistTitle').textContent = `Existing Cuts (${cuts.length})`;
+      const el = document.getElementById('oExistList');
+      if (!cuts.length) { el.innerHTML = '<div style="font-size:11px;color:#555">No cuts yet</div>'; return; }
+      el.innerHTML = cuts.map(c => `<div class="cut-rec"><div class="cut-dims">${c.y}\u00d7${c.x}m</div><div class="cut-meta">${c.customer || '&mdash;'} &middot; ${c.date}</div></div>`).join('');
+    }
+
+    function saveOrder() {
+      const customer = document.getElementById('oCust').value.trim();
+      const address = document.getElementById('oAddr').value.trim();
+      const state = document.getElementById('oState').value.trim();
+      const gstin = document.getElementById('oGstin').value.trim();
+      const errEl = document.getElementById('orderErr');
+      const showErr = m => { errEl.textContent = m; errEl.style.display = 'block'; };
+      const isExisting = document.getElementById('oClientExisting').checked;
+
+      if (!customer) return showErr('Customer name required.');
+      if (!pendingOrderItems.length) return showErr('Add at least one item to the bill.');
+
+      // Determine primary type (first item's type) and company
+      const primaryType = pendingOrderItems[0].type;
+      const orderCompany = pendingOrderItems[0].company || 'Bombino';
+
+      const date = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      const totalPrice = pendingOrderItems.reduce((s, it) => s + it.totalPrice, 0);
+
+      // Build new client if needed
+      let newClient = null;
+      if (!isExisting) {
+        const firstItem = pendingOrderItems[0];
+        if (firstItem.type === 'Roll') {
+          newClient = { type: 'Roll', data: { id: 'rc' + Date.now(), name: customer, address, state, gstin, ratePerSqm: firstItem.ratePerSqm } };
+        } else {
+          newClient = { type: 'Felt', data: { id: 'fc' + Date.now(), name: customer, address, state, gstin, totalRate: firstItem.totalPrice, feltCode: firstItem.code } };
+        }
+      }
+
+      const orderData = {
+        id: 'ORD-' + Date.now().toString().slice(-6),
+        customer, address, state, gstin,
+        type: primaryType,
+        status: 'PENDING',
+        date,
+        totalPrice,
+        items: pendingOrderItems.map(it => ({ ...it }))
+      };
+
+      const genBill = document.getElementById('oGenBill').checked;
+      closeOrder();
+
+      if (genBill) {
+        generateBillPDF(orderData, orderCompany, { newClient, pending: true });
+      } else {
+        if (newClient) {
+          if (newClient.type === 'Roll') inv.clients.rolls.push(newClient.data);
+          else inv.clients.felts.push(newClient.data);
+        }
+        inv.orders.push(orderData);
+        sv(); renderOrders(); showTab('orders');
+      }
+    }
+
+    // ── ROLL VISUALIZER (inventory view) ──
+    let vizRollId = null, previewCut = null;
+
+    function openViz(id) {
+      vizRollId = id;
+      previewCut = null;
+      const roll = inv.rolls.find(r => r.id == id);
+      if (!roll) return;
+      document.getElementById('vizSub').textContent = `${roll.code} | ${roll.y}\u00d7${roll.x} m`;
+      document.getElementById('vizLbl').textContent = `PARENT: ${roll.y}m (Y) \u00d7 ${roll.x}m (X)`;
+      document.getElementById('vizModal').classList.add('open');
+      renderVizCuts(roll);
+      setTimeout(() => drawMainViz(), 80);
+    }
+    function closeViz() { document.getElementById('vizModal').classList.remove('open'); vizRollId = null; previewCut = null; }
+    document.getElementById('vizModal').addEventListener('click', e => { if (e.target === document.getElementById('vizModal')) closeViz(); });
+
+    function drawMainViz() {
+      const canvas = document.getElementById('vizCanvas');
+      if (!vizRollId) return;
+      const roll = inv.rolls.find(r => r.id == vizRollId);
+      if (!roll || !canvas) return;
+      drawRollCanvas(canvas, roll, null, null, false);
+      const rem = getRemY(roll);
+      const pct = Math.round((rem / roll.y) * 100);
+      const remEl = document.getElementById('vizRemLbl');
+      if (remEl) remEl.textContent = `REMAINING: ${rem.toFixed(2)}m \u00d7 ${roll.x}m  (${pct}% unused)`;
+    }
+    function renderVizCuts(roll) {
+      const cuts = roll.cuts || [];
+      document.getElementById('vizCutsTitle').textContent = `Existing Cuts (${cuts.length})`;
+      const el = document.getElementById('vizCutsList');
+      if (!cuts.length) { el.innerHTML = '<div style="font-size:11px;color:#555">No cuts yet</div>'; return; }
+      el.innerHTML = cuts.map(c => `<div class="cut-rec"><div class="cut-dims">${c.y}\u00d7${c.x}m</div><div class="cut-meta">${c.customer || '&mdash;'} &middot; ${c.date}</div></div>`).join('');
+    }
+
+    // ── SHARED CANVAS DRAW ──
+    function drawRollCanvas(canvas, roll, corner, preview, isOrderViz) {
+      const PAD_L = 52, PAD_T = 28, PAD_R = 24, PAD_B = 40;
+      const totalY = roll.y, totalX = roll.x;
+      const rW = 220, rH = 460;
+      const W = rW + PAD_L + PAD_R, H = rH + PAD_T + PAD_B;
+      canvas.width = W; canvas.height = H;
+      canvas.style.maxWidth = '100%'; canvas.style.display = 'block';
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, W, H);
+      const rX = PAD_L, rY = PAD_T;
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(rX, rY, rW, rH);
+      ctx.strokeStyle = 'rgba(0,0,0,0.07)'; ctx.lineWidth = 0.5;
+      for (let i = 1; i < totalY; i++) { const gy = rY + (i / totalY) * rH; ctx.beginPath(); ctx.moveTo(rX, gy); ctx.lineTo(rX + rW, gy); ctx.stroke(); }
+      for (let i = 1; i < 4; i++) { const gx = rX + (i / 4) * rW; ctx.beginPath(); ctx.moveTo(gx, rY); ctx.lineTo(gx, rY + rH); ctx.stroke(); }
+      const allCuts = [...(roll.cuts || [])];
+      const pCount = allCuts.length;
+      if (preview) allCuts.push(preview);
+      
+      const packing = packRollCuts(totalY, totalX, allCuts);
+      
+      packing.placed.forEach((p, idx) => {
+        if (!p.fits) return;
+        const cy = rY + (p.cy / totalY) * rH;
+        const ch = (p.h / totalY) * rH;
+        const cx = rX + (p.cx / totalX) * rW;
+        const cw = (p.w / totalX) * rW;
+        
+        if (idx < pCount) {
+          const cut = (roll.cuts || [])[idx];
+          const isReversed = cut && cut.reversed;
+          if (isReversed) {
+            // Yellow highlight for reversed cuts
+            ctx.fillStyle = 'rgba(184,134,11,0.18)'; ctx.fillRect(cx, cy, cw, ch);
+            ctx.strokeStyle = '#b8860b'; ctx.lineWidth = 1.5; ctx.strokeRect(cx, cy, cw, ch);
+            if (ch > 14 && cw > 24) {
+              ctx.fillStyle = '#b8860b'; ctx.font = 'bold 9px Courier Prime,monospace';
+              ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+              ctx.fillText(`${p.w}m\u00d7${p.h}m REVERSED`, cx + cw / 2, cy + ch / 2);
+            }
+          } else {
+            ctx.fillStyle = 'rgba(204,0,0,0.15)'; ctx.fillRect(cx, cy, cw, ch);
+            ctx.strokeStyle = '#cc0000'; ctx.lineWidth = 1.5; ctx.strokeRect(cx, cy, cw, ch);
+            if (ch > 14 && cw > 24) { ctx.fillStyle = '#cc0000'; ctx.font = 'bold 9px Courier Prime,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`${p.w}m\u00d7${p.h}m`, cx + cw / 2, cy + ch / 2); }
+          }
+        } else {
+          ctx.fillStyle = 'rgba(255,165,0,0.2)'; ctx.fillRect(cx, cy, cw, ch);
+          ctx.strokeStyle = 'orange'; ctx.lineWidth = 2; ctx.setLineDash([5, 3]); ctx.strokeRect(cx, cy, cw, ch); ctx.setLineDash([]);
+          if (ch > 14 && cw > 24) { ctx.fillStyle = 'darkorange'; ctx.font = 'bold 9px Courier Prime,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`${p.w}m\u00d7${p.h}m`, cx + cw / 2, cy + ch / 2); }
+        }
+      });
+      ctx.strokeStyle = '#cc0000'; ctx.lineWidth = 2; ctx.setLineDash([]); ctx.strokeRect(rX, rY, rW, rH);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(rX, rY - 12); ctx.lineTo(rX + rW, rY - 12); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(rX, rY - 17); ctx.lineTo(rX, rY - 7); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(rX + rW, rY - 17); ctx.lineTo(rX + rW, rY - 7); ctx.stroke();
+      ctx.fillStyle = '#cc0000'; ctx.font = 'bold 10px Courier Prime,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(`${totalX} m`, rX + rW / 2, rY - 12);
+      ctx.beginPath(); ctx.moveTo(rX - 14, rY); ctx.lineTo(rX - 14, rY + rH); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(rX - 19, rY); ctx.lineTo(rX - 9, rY); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(rX - 19, rY + rH); ctx.lineTo(rX - 9, rY + rH); ctx.stroke();
+      ctx.save(); ctx.translate(rX - 32, rY + rH / 2); ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = '#cc0000'; ctx.font = 'bold 10px Courier Prime,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(`${totalY} m`, 0, 0); ctx.restore();
+      const tickStep = totalY > 50 ? 10 : totalY > 20 ? 5 : 1;
+      for (let i = 0; i <= totalY; i += tickStep) {
+        const ty = rY + (i / totalY) * rH;
+        ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.font = '8px Courier Prime,monospace'; ctx.textAlign = 'right';
+        ctx.fillText(i + 'm', rX - 16, ty + 3);
+        ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 0.5;
+        ctx.beginPath(); ctx.moveTo(rX - 4, ty); ctx.lineTo(rX, ty); ctx.stroke();
+      }
+      for (let i = 0; i <= 4; i++) {
+        const tx = rX + (i / 4) * rW, val = Number(((i / 4) * totalX).toFixed(2));
+        ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.font = '8px Courier Prime,monospace'; ctx.textAlign = 'center';
+        ctx.fillText(val + 'm', tx, rY + rH + 14);
+        ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 0.5;
+        ctx.beginPath(); ctx.moveTo(tx, rY + rH); ctx.lineTo(tx, rY + rH + 4); ctx.stroke();
+      }
+      const dotX = corner && corner.includes('R') ? rX + rW : rX;
+      const dotY2 = corner && corner.includes('B') ? rY + rH : rY;
+      ctx.fillStyle = '#cc0000'; ctx.beginPath(); ctx.arc(dotX, dotY2, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'white'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('\u2702', dotX, dotY2);
+    }
+
+    // ── BILLS ──
+    function renderBills() {
+      const rb = document.getElementById('rollBillsBody');
+      const fb = document.getElementById('feltBillsBody');
+      const rollBills = inv.bills.filter(b => b.type === 'Roll');
+      const feltBills = inv.bills.filter(b => b.type === 'Felt');
+      rb.innerHTML = rollBills.length ? rollBills.map(b => `<tr>
+    <td class="dim-mono" style="font-size:11px">${b.id}</td>
+    <td><strong>${b.customer}</strong><br><span style="font-size:11px;color:#777">${b.address || ''}</span></td>
+    <td class="dim-mono">${b.code}</td>
+    <td class="dim-mono">${b.y}\u00d7${b.x}m</td>
+    <td class="dim-mono">&#8377;${(b.ratePerSqm || 0).toFixed(2)}</td>
+    <td class="dim-mono"><strong>&#8377;${(b.totalPrice || 0).toFixed(2)}</strong></td>
+    <td style="font-size:11px;color:#777">${b.date}</td>
+    <td><button class="btn-danger" onclick="deleteBill('${b.id}')">&#128465;</button></td>
+  </tr>`).join('') : `<tr><td class="empty-td" colspan="8">No roll bills yet</td></tr>`;
+      fb.innerHTML = feltBills.length ? feltBills.map(b => `<tr>
+    <td class="dim-mono" style="font-size:11px">${b.id}</td>
+    <td><strong>${b.customer}</strong><br><span style="font-size:11px;color:#777">${b.address || ''}</span></td>
+    <td class="dim-mono">${b.code}</td>
+    <td class="dim-mono">${b.units || 1}</td>
+    <td class="dim-mono"><strong>&#8377;${(b.totalPrice || 0).toFixed(2)}</strong></td>
+    <td style="font-size:11px;color:#777">${b.date}</td>
+    <td><button class="btn-danger" onclick="deleteBill('${b.id}')">&#128465;</button></td>
+  </tr>`).join('') : `<tr><td class="empty-td" colspan="7">No felt bills yet</td></tr>`;
+      const totalRoll = rollBills.reduce((s, b) => s + (b.totalPrice || 0), 0);
+      const totalFelt = feltBills.reduce((s, b) => s + (b.totalPrice || 0), 0);
+      document.getElementById('statRollBills').innerHTML = '&#8377;' + totalRoll.toFixed(0);
+      document.getElementById('statFeltBills').innerHTML = '&#8377;' + totalFelt.toFixed(0);
+      document.getElementById('statRevenue').innerHTML = '&#8377;' + (totalRoll + totalFelt).toFixed(0);
+      document.getElementById('statOrders').textContent = inv.orders.length;
+    }
+
+    function deleteBill(id) {
+      if (!confirm('Delete this bill? This will not reverse any inventory changes.')) return;
+      inv.bills = inv.bills.filter(b => b.id !== id);
+      sv(); renderBills();
+    }
+
+    // ── BELT REVERSAL ──
+    let _rollReversalOrderId = null;
+
+    function openRollReversalModal(orderId) {
+      const o = inv.orders.find(x => x.id === orderId);
+      if (!o || o.type !== 'Roll' || o.status !== 'FULFILLED') {
+        return alert('Reversal is only available for fulfilled Roll/Belt orders.');
+      }
+      _rollReversalOrderId = orderId;
+      document.getElementById('rrOrderId').textContent  = o.id;
+      document.getElementById('rrCustomer').textContent = o.customer;
+      document.getElementById('rrCode').textContent     = o.code;
+      document.getElementById('rrAmount').textContent   = '\u20b9' + (o.totalPrice || 0).toFixed(2);
+      document.getElementById('rrErr').style.display    = 'none';
+      document.getElementById('rollReversalModal').classList.add('open');
+    }
+    function closeRollReversalModal() {
+      document.getElementById('rollReversalModal').classList.remove('open');
+      _rollReversalOrderId = null;
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+      const rrm = document.getElementById('rollReversalModal');
+      if (rrm) rrm.addEventListener('click', e => { if (e.target === rrm) closeRollReversalModal(); });
+    });
+
+    function confirmRollReversal() {
+      const errEl = document.getElementById('rrErr');
+      const showErr = msg => { errEl.textContent = msg; errEl.style.display = 'block'; };
+      if (!_rollReversalOrderId) return showErr('No order selected.');
+
+      const o = inv.orders.find(x => x.id === _rollReversalOrderId);
+      if (!o) return showErr('Order not found.');
+      if (o.type !== 'Roll') return showErr('Only Roll orders can be reversed here.');
+      if (o.status !== 'FULFILLED') return showErr('Only FULFILLED orders can be reversed.');
+
+      // Tag each cut in the order as reversed on the parent roll(s)
+      const billItems = (o.items && o.items.length) ? o.items : [{
+        itemId: o.rollId, y: o.y, x: o.x, units: o.units || 1, corner: o.corner
+      }];
+      billItems.forEach(item => {
+        const roll = inv.rolls.find(r => r.id === item.itemId);
+        if (!roll) return;
+        // Mark cuts added by this order as reversed
+        let marked = 0;
+        const needed = item.units || 1;
+        (roll.cuts || []).forEach(cut => {
+          if (marked < needed && !cut.reversed &&
+              Math.abs(cut.y - item.y) < 0.001 && Math.abs(cut.x - item.x) < 0.001) {
+            cut.reversed = true;
+            cut.reversedOrderId = o.id;
+            marked++;
+          }
+        });
+      });
+
+      // Delete associated bill
+      inv.bills = inv.bills.filter(b => b.orderId !== o.id);
+
+      // Mark order REVERSED
+      o.status = 'REVERSED';
+      o.reversedAt = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+      sv();
+      closeRollReversalModal();
+      renderOrders();
+      renderRolls();
+      renderBills();
+    }
+
+    // ── FELT SALE REVERSAL ──
+
+    let _reversalOrderId = null;
+
+    function openReversalModal(orderId) {
+      const o = inv.orders.find(x => x.id === orderId);
+      if (!o || o.type !== 'Felt' || o.status !== 'FULFILLED') {
+        return alert('Reversal is only available for fulfilled Felt orders.');
+      }
+      _reversalOrderId = orderId;
+
+      // Populate summary
+      document.getElementById('revOrderId').textContent   = o.id;
+      document.getElementById('revCustomer').textContent  = o.customer;
+      document.getElementById('revFeltCode').textContent  = o.code;
+      document.getElementById('revUnits').textContent     = o.units || 0;
+      document.getElementById('revAmount').textContent    = '\u20b9' + (o.totalPrice || 0).toFixed(2);
+
+      // Clear location input and pre-fill with existing location if any
+      const felt = inv.felts.find(f => f.id === o.feltId);
+      document.getElementById('revFeltLoc').value = (felt && felt.location) ? felt.location : '';
+
+      document.getElementById('revErr').style.display = 'none';
+      document.getElementById('reversalModal').classList.add('open');
+      setTimeout(() => document.getElementById('revFeltLoc').focus(), 80);
+    }
+
+    function closeReversalModal() {
+      document.getElementById('reversalModal').classList.remove('open');
+      _reversalOrderId = null;
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const rm = document.getElementById('reversalModal');
+      if (rm) rm.addEventListener('click', e => { if (e.target === rm) closeReversalModal(); });
+    });
+
+    function confirmReversal() {
+      const errEl = document.getElementById('revErr');
+      const showErr = msg => { errEl.textContent = msg; errEl.style.display = 'block'; };
+
+      if (!_reversalOrderId) return showErr('No order selected.');
+
+      const locationText = document.getElementById('revFeltLoc').value.trim();
+      if (!locationText) return showErr('Please enter a return location for the felt.');
+
+      const o = inv.orders.find(x => x.id === _reversalOrderId);
+      if (!o) return showErr('Order not found.');
+      if (o.type !== 'Felt') return showErr('Only Felt orders can be reversed.');
+      if (o.status !== 'FULFILLED') return showErr('Only FULFILLED orders can be reversed.');
+
+      // Find original felt to copy its metadata (code, company)
+      const felt = inv.felts.find(f => f.id === o.feltId);
+      if (!felt) return showErr('Original felt not found in inventory.');
+
+      // 1. Create a brand new felt item in the inventory (new row)
+      const newFeltId = 'rev-' + Date.now();
+      const newFelt = {
+        id: newFeltId,
+        code: felt.code,
+        company: felt.company,
+        units: o.units || 0,
+        location: locationText
+      };
+      inv.felts.push(newFelt);
+
+      // 2. Delete the associated bill
+      inv.bills = inv.bills.filter(b => b.orderId !== o.id);
+
+      // 3. Mark order as REVERSED (keep for audit trail)
+      o.status = 'REVERSED';
+      o.reversedAt = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      o.returnLocation = locationText;
+      o.returnFeltId = newFeltId;
+
+      // 4. Persist and re-render
+      sv();
+      closeReversalModal();
+      renderOrders();
+      renderFelts();
+      renderBills();
+
+      addNotification({
+        forRole: 'Owner',
+        title: 'Sale Reversed \u21a9',
+        body: `Order ${o.id} for ${o.customer} (${o.code}, ${o.units} unit${o.units !== 1 ? 's' : ''}) has been reversed. ${o.units} unit${o.units !== 1 ? 's' : ''} returned to a new inventory row at location: "${locationText}". Bill deleted and revenue adjusted.`,
+      });
+    }
+
+    window.addEventListener('resize', () => {
+      if (document.getElementById('vizModal').classList.contains('open') && vizRollId) drawMainViz();
+    });
+
+    // ── INVOICE GENERATION ──
+    function numberToWords(num) {
+      if(num === 0) return 'ZERO';
+      const a = ['', 'ONE ', 'TWO ', 'THREE ', 'FOUR ', 'FIVE ', 'SIX ', 'SEVEN ', 'EIGHT ', 'NINE ', 'TEN ', 'ELEVEN ', 'TWELVE ', 'THIRTEEN ', 'FOURTEEN ', 'FIFTEEN ', 'SIXTEEN ', 'SEVENTEEN ', 'EIGHTEEN ', 'NINETEEN '];
+      const b = ['', '', 'TWENTY', 'THIRTY', 'FORTY', 'FIFTY', 'SIXTY', 'SEVENTY', 'EIGHTY', 'NINETY'];
+      const convert = (n) => {
+        if (n < 20) return a[n];
+        if (n < 100) return b[Math.floor(n / 10)] + (n % 10 !== 0 ? ' ' + a[n % 10] : '');
+        if (n < 1000) return a[Math.floor(n / 100)] + 'HUNDRED ' + (n % 100 !== 0 ? convert(n % 100) : '');
+        if (n < 100000) return convert(Math.floor(n / 1000)) + 'THOUSAND ' + (n % 1000 !== 0 ? convert(n % 1000) : '');
+        if (n < 10000000) return convert(Math.floor(n / 100000)) + 'LAKH ' + (n % 100000 !== 0 ? convert(n % 100000) : '');
+        return convert(Math.floor(n / 10000000)) + 'CRORE ' + (n % 10000000 !== 0 ? convert(n % 10000000) : '');
+      };
+      return convert(Math.floor(num));
+    }
+
+    async function generateBillPDF(order, company, pendingMeta) {
+      const isBombino = company?.toLowerCase().includes('bombino');
+      const coName = isBombino ? 'BOMBINO BELTS' : 'TKB IMPEX';
+
+      const coGSTIN = isBombino ? '24AAWPP4999H1ZQ' : '24AACHA8578F1ZB';
+      const coPhone = isBombino ? '91-81600 37662 / 91-98250 23997' : '(0091)(79) 2747 8050 / 98250 23997';
+      const coEmail = 'patel_pankil@hotmail.com';
+      const coAddr  = isBombino
+        ? 'Plot No. C, Block 835/4, B/h. Ramanbhai Vanzara Bunglow, Village Rakanpur, Tal. Kalol, Dist. Gandhinagar - 382 721, INDIA.'
+        : '214, Chanakyapuri Sector-6, Ghatlodia, Ahmedabad - 380 061, Gujarat, India.';
+
+      const isRoll = order.type === 'Roll';
+      const hsnLine = isBombino ? (isRoll ? '701969' : '5602') : '5911';
+      const baseGsT = isRoll ? 18.00 : 5.00;
+
+      // Intra vs Inter state logic
+      const clientState = (order.state || '').trim().toLowerCase();
+      const isIntraState = clientState === 'gujarat';
+
+      let cgstRate = 0, sgstRate = 0, igstRate = 0;
+      if (isIntraState) {
+        cgstRate = baseGsT / 2;
+        sgstRate = baseGsT / 2;
+      } else {
+        igstRate = baseGsT;
+      }
+
+      // taxableAmt, cgstAmt, grandTotal computed after billItems is built below
+
+      const d = new Date();
+      const today = d.getDate().toString().padStart(2,'0') + '-' + (d.getMonth()+1).toString().padStart(2,'0') + '-' + d.getFullYear().toString().slice(-2);
+
+      const qoutNo = order.id.replace('ORD-', '');
+
+      // Parse and clean phone/mobile numbers from address if any
+      let addressCleaned = (order.address || '').trim();
+      let mobileLine = '';
+      const mobileMatch = addressCleaned.match(/(?:MO|Mob|Mobile|Phone|PH|Ph|MO\s*:\s*)\s*[:\-]?\s*([0-9\s,\/\+]+)/i);
+      if (mobileMatch) {
+        mobileLine = mobileMatch[1].trim();
+        addressCleaned = addressCleaned.replace(mobileMatch[0], '').trim();
+        addressCleaned = addressCleaned.replace(/^,\s*|,\s*$/g, '').trim();
+      }
+
+      // Extract state code from GSTIN
+      const stateCode = order.gstin && order.gstin.trim().length >= 2 ? order.gstin.trim().substring(0, 2) : '00';
+
+      // Build line items array — supports new multi-item orders and old single-item orders
+      const billItems = (order.items && order.items.length) ? order.items : [{
+        type: order.type,
+        code: order.code,
+        y: order.y, x: order.x, corner: order.corner,
+        units: order.units || 1,
+        ratePerSqm: order.ratePerSqm,
+        totalPrice: order.totalPrice || 0
+      }];
+
+      // Total taxable amount = sum of all items
+      const taxableAmt = billItems.reduce((s, it) => s + (it.totalPrice || 0), 0);
+      const cgstAmt = (taxableAmt * cgstRate) / 100;
+      const sgstAmt = (taxableAmt * sgstRate) / 100;
+      const igstAmt = (taxableAmt * igstRate) / 100;
+      const totalTax = cgstAmt + sgstAmt + igstAmt;
+      const grandTotal = Math.round(taxableAmt + totalTax);
+
+      // Generate one HTML row per item
+      const itemRowsHtml = billItems.map((item, idx) => {
+        let dLine = '', iQty = 1, iUnit = 'NOS', iRate = 0;
+        const itIsRoll = item.type === 'Roll';
+        // Resolve product name and HSN for this item
+        const itemInv = itIsRoll
+          ? inv.rolls.find(r => r.id === item.itemId)
+          : inv.felts.find(f => f.id === item.itemId);
+        const prod = itemInv && itemInv.productId ? getProductById(itemInv.productId) : null;
+        const itemHsn = prod ? prod.hsn : (itIsRoll ? (isBombino ? '701969' : '5911') : '5602');
+        const baseDesc = prod ? prod.name.toUpperCase() : (itIsRoll ? 'WOVEN FIBERGLASS FABRIC COATED WITH PTFE BELT EDGES STITCHED' : 'ENDLESS SYNTHETIC FELT FOR SANFORISING MACHINE');
+        if (itIsRoll) {
+          dLine = `${baseDesc}<br>SIZE: ${item.y}M X ${item.x}M`;
+          iQty = item.units || 1;
+          iRate = iQty > 0 ? (item.totalPrice / iQty) : item.totalPrice;
+        } else {
+          dLine = `${baseDesc}<br>(DELIVERY 45 DAYS AFTER PAYMENT)`;
+          iQty = item.units || 1;
+          iRate = iQty > 0 ? (item.totalPrice / iQty) : item.totalPrice;
+        }
+        return `<tr style="vertical-align: top;">
+          <td style="border-left:1px solid #000; border-right:1px solid #000; padding: 4px;">${idx+1}</td>
+          <td class="inv-table-desc" style="border-left:1px solid #000; border-right:1px solid #000; padding: 4px; text-align: left; line-height: 1.35;">${dLine}</td>
+          <td style="border-left:1px solid #000; border-right:1px solid #000; padding: 4px;">${itemHsn}</td>
+          <td style="border-left:1px solid #000; border-right:1px solid #000; padding: 4px;">${iQty.toFixed(2)}</td>
+          <td style="border-left:1px solid #000; border-right:1px solid #000; padding: 4px;">${iUnit}</td>
+          <td style="border-left:1px solid #000; border-right:1px solid #000; padding: 4px;">${iRate.toFixed(2)}</td>
+          <td style="border-left:1px solid #000; border-right:1px solid #000; padding: 4px;"></td>
+          <td style="border-left:1px solid #000; border-right:1px solid #000; padding: 4px;">${cgstRate ? cgstRate.toFixed(2) : ''}</td>
+          <td style="border-left:1px solid #000; border-right:1px solid #000; padding: 4px;">${sgstRate ? sgstRate.toFixed(2) : ''}</td>
+          <td style="border-left:1px solid #000; border-right:1px solid #000; padding: 4px;">${igstRate ? igstRate.toFixed(2) : ''}</td>
+          <td style="border-left:1px solid #000; border-right:1px solid #000; padding: 4px;">${(item.totalPrice||0).toFixed(2)}</td>
+        </tr>`;
+      }).join('');
+
+      const totalQty = billItems.reduce((s, it) => s + (it.units || 1), 0);
+
+      const words = 'RUPEES : ' + numberToWords(grandTotal) + ' ONLY';
+
+      const bankInfo = isBombino
+        ? `<b>BANK NAME : HDFC BANK</b><br>A/C. NO: 50200030102651<br>IFSC CODE : HDFC0000049<br>BRANCH : BODAKDEV , AHMEDABAD`
+        : `<b>Bank Name: YES BANK</b><br>A/c. No.: 021583800000415<br>IFSC Code: YESB0000215<br>Branch: MANINAGAR, AHMEDABAD.`;
+
+      // margins (padding inside inv-box for preprinted letterhead clearance)
+      const topMm    = isBombino ? 5.00 : 5.00;
+      const bottomMm = isBombino ? 8.00 : 8.00;
+      // fillerMm is a placeholder - will be dynamically adjusted via JS after render
+      const fillerMm = 80; // initial estimate, will be corrected by JS measurement below
+
+      // Header HTML
+      const headerHtml = isBombino ? `
+        <div class="bombino-header" style="display:flex; align-items:stretch; border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 8px; font-family: Arial, sans-serif; gap: 8px;">
+          <div style="flex:0 0 auto; width:75px; height:75px; border:1px solid #ccc; display:flex; align-items:center; justify-content:center; overflow:hidden;">
+            <img src="${BOMBINO_LOGO_B64}" style="width:75px; height:75px; object-fit:contain;" crossorigin="anonymous">
+          </div>
+          <div style="flex:1; text-align:center; display:flex; flex-direction:column; justify-content:center; padding:0 6px;">
+            <div style="font-family:'Georgia','Times New Roman',serif; font-size:46px; font-weight:bold; font-style:italic; color:#cc0000; line-height:1; letter-spacing:1px; margin-bottom:4px;">Bombino</div>
+            <div style="font-size:8.5px; color:#000; line-height:1.4;">Works : Plot No. C, Block 835/4, B/h. Ramanbhai Vanzara Bunglow,<br>Village Rakanpur, Tal. Kalol, Dist. Gandhinagar - 382 721, INDIA.</div>
+          </div>
+          <div style="flex:0 0 auto; text-align:right; font-size:8.5px; line-height:1.7; color:#000; display:flex; flex-direction:column; justify-content:center; min-width:155px;">
+            <div>Phone : 91-81600 37662</div>
+            <div>Mobile : 91-98250 23997</div>
+            <div>E-mail : patel_pankil@hotmail.com</div>
+            <div>Website : www.bombinobelts.com</div>
+          </div>
+        </div>
+      ` : `
+        <div class="tkb-header" style="display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 8px; font-family: Arial, sans-serif;">
+          <div style="flex: 1.3; text-align: left; padding-left: 10px;">
+            <span style="font-family: 'Monotype Corsiva', 'Apple Chancery', 'URW Chancery L', cursive, serif; font-size: 38px; font-weight: bold; font-style: italic; letter-spacing: 2px; color: #000; white-space: nowrap; line-height: 1;">T K B &nbsp;&nbsp;&nbsp; I M P E X</span>
+          </div>
+          <div style="width: 1px; height: 50px; background: #000; margin: 0 10px;"></div>
+          <div style="flex: 1.7; font-size: 9.5px; line-height: 1.35; color: #000; text-align: left; font-weight: bold;">
+            214, Chanakyapuri Sector -6, Ghatlodia, Ahmedabad - 380 061.<br>
+            Gujarat, India. Phone : (0091) (79) 2747 8050 (O) 81600 37662<br>
+            Mobile : (0091) 98250 23997 E-mail : patel_pankil@hotmail.com
+          </div>
+        </div>
+      `;
+
+      // Customer Meta layout
+      const metaLeftHtml = isBombino
+        ? `
+            <b>TO,</b><br><br>
+            <b>${order.customer.toUpperCase()}</b><br>
+            ${order.address || ''}<br>
+            State: &nbsp;&nbsp; ${order.state || '-'}<br>
+            GSTIN No. &nbsp;&nbsp; ${order.gstin || '-'}
+          `
+        : `
+            <b>TO,</b><br>
+            <b>${order.customer.toUpperCase()}</b><br>
+            ${addressCleaned || ''}<br>
+            ${mobileLine ? `MO: ${mobileLine}<br>` : ''}
+            State: &nbsp;&nbsp; ${order.state ? order.state.toUpperCase() : '-'} &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Code: &nbsp;&nbsp; ${stateCode}<br>
+            GSTIN No. &nbsp;&nbsp; ${order.gstin || '-'}
+          `;
+
+      const kindAttn = mobileLine ? `MO: ${mobileLine}` : order.customer.split(' ')[0].toUpperCase();
+
+      const tpl = `
+      <div class="inv-box" style="padding-top:${topMm}mm; padding-bottom:${bottomMm}mm; padding-left:8mm; padding-right:8mm;">
+        ${headerHtml}
+        
+        <div class="inv-title-bar" style="border-top: ${isBombino ? 'none' : '1px solid #000'}; border-bottom: 1px solid #000; padding: 4px 0; display: flex; justify-content: space-between; font-size: 11px; font-weight: bold; margin-bottom: 6px;">
+          <div>GSTIN No. &nbsp;&nbsp;&nbsp; <b>${coGSTIN}</b></div>
+          <div style="font-size:14px; letter-spacing:2px;">QUOTATION</div>
+          <div style="width:120px;"></div>
+        </div>
+        
+        <div class="inv-meta-grid" style="border: 1px solid #000; display: grid; grid-template-columns: 1fr 1fr; font-size: 11px; margin-bottom: 8px;">
+          <div class="inv-meta-left" style="padding: 5px; border-right: 1px solid #000; line-height: 1.45;">
+            ${metaLeftHtml}
+          </div>
+          <div class="inv-meta-right" style="display: flex; flex-direction: column; height: 100%;">
+            <div class="inv-mr-row" style="display: flex; border-bottom: 1px solid #000; flex: 1; padding: 4px;">
+              <div style="flex: 1.2; border-right: 1px solid #000; padding-right: 4px; display: flex; justify-content: space-between;"><b>Quot. No</b> <span>${qoutNo}</span></div>
+              <div style="flex: 1; padding-left: 8px; display: flex; justify-content: space-between;"><b>Date</b> <span>${today}</span></div>
+            </div>
+            <div class="inv-mr-row" style="display: flex; border-bottom: 1px solid #000; flex: 1; padding: 4px;">
+              <div style="flex: 1.2; border-right: 1px solid #000; padding-right: 4px; display: flex; justify-content: space-between;"><b>Ref.No</b> <span>VERBAL</span></div>
+              <div style="flex: 1; padding-left: 8px; display: flex; justify-content: space-between;"><b>Date</b> <span>${today}</span></div>
+            </div>
+            <div class="inv-mr-row" style="border-bottom: 1px solid #000; padding: 4px; flex: 1; display: flex; justify-content: space-between;">
+              <b>Kind Attn</b>
+              <span style="font-weight: bold;">${kindAttn}</span>
+            </div>
+            <div class="inv-mr-row" style="padding: 4px; flex: 1; display: flex; justify-content: space-between;">
+              <b>Payment Terms</b>
+              <span style="font-weight: bold;">Advance</span>
+            </div>
+          </div>
+        </div>
+
+        <div style="font-size:10.5px; margin-bottom:8px; line-height: 1.3;">
+          Dear Sir;<br>We thank you very much for your inquiry as noted and are pleased to submit out most competitive offer for the same as under :
+        </div>
+
+        <table class="inv-table" style="width:100%; border-collapse:collapse; border: 1px solid #000; font-size: 11px; text-align: center;">
+          <thead>
+            <tr style="background: #f2f2f2; font-weight: bold;">
+              <th style="border: 1px solid #000; padding: 4px;" width="5%">Sr No</th>
+              <th style="border: 1px solid #000; padding: 4px;" width="38%">Description</th>
+              <th style="border: 1px solid #000; padding: 4px;" width="8%">HSN/SAC Code</th>
+              <th style="border: 1px solid #000; padding: 4px;" width="5%">Qty</th>
+              <th style="border: 1px solid #000; padding: 4px;" width="5%">Unit</th>
+              <th style="border: 1px solid #000; padding: 4px;" width="9%">Rate</th>
+              <th style="border: 1px solid #000; padding: 4px;" width="5%">Disc (%)</th>
+              <th style="border: 1px solid #000; padding: 4px;" width="5%">CGST (%)</th>
+              <th style="border: 1px solid #000; padding: 4px;" width="5%">SGST (%)</th>
+              <th style="border: 1px solid #000; padding: 4px;" width="5%">IGST (%)</th>
+              <th style="border: 1px solid #000; padding: 4px;" width="10%">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${itemRowsHtml}
+            <tr id="invFillerRow" style="height:${fillerMm}mm;"><td colspan="11" style="border-left:1px solid #000; border-right:1px solid #000;"></td></tr>
+            <tr style="background:#f2f2f2; font-weight:bold; border: 1px solid #000;">
+              <td colspan="3" style="border: 1px solid #000; padding: 4px; text-align: right;">Total</td>
+              <td style="border: 1px solid #000; padding: 4px;">${totalQty.toFixed(2)}</td>
+              <td colspan="7" style="border: 1px solid #000;"></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <!-- Tax breakdown -->
+        <div class="inv-tax-box" style="display: flex; border: 1px solid #000; border-top: none; font-size: 11px;">
+          <div class="inv-tax-left" style="flex: 1.3; padding: 5px; border-right: 1px solid #000;">
+             <table class="inv-tax-table" style="width:100%; text-align:right; border-collapse: collapse;">
+               <thead>
+                 <tr>
+                   <th style="text-align:left; border-bottom: 1px solid #000; padding-bottom: 2px;"></th>
+                   <th style="border-bottom: 1px solid #000; padding-bottom: 2px;">Taxable Amt.</th>
+                   <th style="border-bottom: 1px solid #000; padding-bottom: 2px;">CGST Amt.</th>
+                   <th style="border-bottom: 1px solid #000; padding-bottom: 2px;">SGST Amt.</th>
+                   <th style="border-bottom: 1px solid #000; padding-bottom: 2px;">IGST Amt.</th>
+                 </tr>
+               </thead>
+               <tbody>
+                 <tr>
+                   <td style="text-align:left;"><b>${baseGsT}% GST</b></td>
+                   <td style="border-bottom: 1px dotted #999;">${taxableAmt.toFixed(2)}</td>
+                   <td style="border-bottom: 1px dotted #999;">${cgstAmt > 0 ? cgstAmt.toFixed(2) : ''}</td>
+                   <td style="border-bottom: 1px dotted #999;">${sgstAmt > 0 ? sgstAmt.toFixed(2) : ''}</td>
+                   <td style="border-bottom: 1px dotted #999;">${igstAmt > 0 ? igstAmt.toFixed(2) : ''}</td>
+                 </tr>
+                 <tr style="font-weight:bold;">
+                   <td style="text-align:left;">Total</td>
+                   <td style="border-top: 1px solid #000;">${taxableAmt.toFixed(2)}</td>
+                   <td style="border-top: 1px solid #000;">${cgstAmt > 0 ? cgstAmt.toFixed(2) : ''}</td>
+                   <td style="border-top: 1px solid #000;">${sgstAmt > 0 ? sgstAmt.toFixed(2) : ''}</td>
+                   <td style="border-top: 1px solid #000;">${igstAmt > 0 ? igstAmt.toFixed(2) : ''}</td>
+                 </tr>
+               </tbody>
+             </table>
+          </div>
+          <div class="inv-tax-right" style="flex: 0.7; padding: 5px; display: flex; flex-direction: column; justify-content: center; line-height: 1.45;">
+             <div class="inv-tax-row" style="display: flex; justify-content: space-between;"><b>Amount Before Tax</b> <b>${taxableAmt.toFixed(2)}</b></div>
+             ${cgstAmt > 0 ? `<div class="inv-tax-row" style="display: flex; justify-content: space-between;"><b>CGST Amt.</b> <b>${cgstAmt.toFixed(2)}</b></div>` : ''}
+             ${sgstAmt > 0 ? `<div class="inv-tax-row" style="display: flex; justify-content: space-between;"><b>SGST Amt.</b> <b>${sgstAmt.toFixed(2)}</b></div>` : ''}
+             ${igstAmt > 0 ? `<div class="inv-tax-row" style="display: flex; justify-content: space-between;"><b>IGST Amt.</b> <b>${igstAmt.toFixed(2)}</b></div>` : ''}
+          </div>
+        </div>
+
+        <div class="inv-totals-row" style="display: flex; font-size: 11px; font-weight: bold; border: 1px solid #000; border-top: none;">
+          <div class="inv-words" style="flex: 1.3; padding: 5px; border-right: 1px solid #000; display: flex; align-items: center;">${words}</div>
+          <div class="inv-gtotal" style="flex: 0.7; display: flex; justify-content: space-between; padding: 5px; align-items: center;"><span>G.Total Amount</span> <span>${grandTotal.toFixed(2)}</span></div>
+        </div>
+
+        <div class="inv-footer-grid" style="display: grid; grid-template-columns: 1.3fr 0.7fr; border: 1px solid #000; border-top: none; font-size: 10px;">
+          <div class="inv-bank" style="padding: 5px; border-right: 1px solid #000; display: flex; flex-direction: column; justify-content: space-between;">
+            <div style="line-height: 1.45;">
+              ${bankInfo}
+            </div>
+            ${isBombino ? `
+            <div style="font-size: 7.5px; margin-top: 8px; line-height: 1.3; border-top: 1px solid #ccc; padding-top: 4px; font-family: Arial, sans-serif; color: #000;">
+              <span style="font-weight:bold; text-decoration: underline;">Terms &amp; Conditions</span><br>
+              1. Goods once sold will not be accepted back under any circumstances<br>
+              2. Interest @ 24% per annum will be charged if this bill is not paid on due date.<br>
+              3. No claim will be entertained unless brought to our notice in writing within 48 hours on receipt of good.<br>
+              4. Our responsibilities ceases the moment the goods leaves our premises.<br>
+              5. Subject to Ahmedabad jurisdiction
+            </div>
+            ` : `
+            <div style="font-size: 7.5px; margin-top: 8px; line-height: 1.3; border-top: 1px solid #ccc; padding-top: 4px; font-family: Arial, sans-serif; font-weight: bold; color: #000;">
+              <span style="text-decoration: underline;">Terms & Conditions</span><br>
+              (1) Goods once sold will not be accepted back under any circumstances<br>
+              (2) Interest @ 24% per annum will be charged if this bill is not paid on due date.<br>
+              (3) No claim will be entertained unless brought to our notice in writing within 48 hours on receipt of good.<br>
+              (4) Our responsibilities ceases the moment the goods leaves our premises.<br>
+              (5) Subject to Ahmedabad jurisdiction
+            </div>
+            `}
+          </div>
+          <div class="inv-signature" style="padding: 5px; display: flex; flex-direction: column; justify-content: space-between;">
+            <div style="display:flex; justify-content:space-between; font-size: 9.5px; font-weight: bold;">
+              <span>Remark</span>
+              <span>Against Delivery</span>
+            </div>
+            <div style="height: 35px;"></div>
+            <div style="font-family: Arial, sans-serif; font-size: 9.5px; line-height: 1.35;">
+              <div style="display: flex; justify-content: space-between; font-size: 8.5px; margin-bottom: 2px;">
+                <span>E & O.E.</span>
+                <b>For, ${coName.toUpperCase()}</b>
+              </div>
+              <div style="height: 25px;"></div>
+              <div style="text-align: right; font-weight: bold;">(Authorized Signatory)</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      `;
+
+      const renderer = document.getElementById('invoiceRenderer');
+      renderer.innerHTML = tpl;
+      renderer.style.display = 'block';
+      // Make renderer visible at 0,0 so html2canvas captures it correctly and layout is computed
+      const wrap = document.getElementById('invoiceRendererWrap');
+      wrap.style.visibility = 'visible';
+      wrap.style.zIndex = '-999';
+      // Wait for layout + fonts to settle
+      await new Promise(r => setTimeout(r, 150));
+
+      // Dynamically measure and set the filler row height so content fits exactly on one A4 page
+      const invBox = renderer.querySelector('.inv-box');
+      const fillerRow = renderer.querySelector('#invFillerRow');
+      if (invBox && fillerRow) {
+        // CSS pixels for A4 height: 297mm × (96px/25.4mm)
+        const a4CssPx = Math.round(297 * 96 / 25.4); // 1122px
+        // Set filler to 0 to measure natural content height
+        fillerRow.style.height = '0px';
+        fillerRow.style.padding = '0';
+        fillerRow.style.lineHeight = '0';
+        fillerRow.style.fontSize = '0';
+        fillerRow.style.border = 'none';
+        await new Promise(r => setTimeout(r, 30));
+        // scrollHeight = natural content height (no min-height on inv-box now)
+        const naturalH = invBox.scrollHeight;
+        const remainPx = Math.max(10, a4CssPx - naturalH);
+        fillerRow.style.height = remainPx + 'px';
+        fillerRow.style.padding = '';
+        fillerRow.style.lineHeight = '';
+        fillerRow.style.fontSize = '';
+        fillerRow.style.border = '';
+        await new Promise(r => setTimeout(r, 30));
+      }
+      
+      const opt = {
+        margin: 0,
+        filename: `Quotation_${order.id}.pdf`,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true, logging: false, x: 0, y: 0, scrollX: 0, scrollY: 0, width: 794, windowWidth: 794 },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: { mode: 'avoid-all' }
+      };
+
+      await document.fonts.ready;
+
+      html2pdf().set(opt).from(renderer.firstElementChild).toPdf().get('pdf').then(function (pdf) {
+        const blob = new Blob([pdf.output('arraybuffer')], { type: 'application/pdf' });
+        if (window._billBlobUrl) { URL.revokeObjectURL(window._billBlobUrl); }
+        window._billBlobUrl = URL.createObjectURL(blob);
+        renderer.style.display = 'none';
+        renderer.innerHTML = '';
+        document.getElementById('invoiceRendererWrap').style.visibility = 'hidden';
+
+        let pm = document.getElementById('previewModal');
+        if (!pm) {
+          pm = document.createElement('div');
+          pm.id = 'previewModal';
+          pm.className = 'overlay';
+          pm.innerHTML = `
+            <div class="modal" style="max-width:1000px;height:90vh;display:flex;flex-direction:column;">
+              <div class="modal-head">
+                <div>
+                  <div class="modal-title">Bill Preview</div>
+                  <div class="modal-sub">Review quotation before finalizing</div>
+                </div>
+                <button class="modal-x" onclick="closePreviewModal()">&times;</button>
+              </div>
+              <div class="modal-body" style="flex:1;padding:0;overflow:hidden;">
+                <iframe id="previewFrame" style="width:100%;height:100%;border:none;"></iframe>
+              </div>
+              <div class="modal-foot" id="previewFoot"></div>
+            </div>
+          `;
+          document.body.appendChild(pm);
+        }
+        pm.classList.add('open');
+        renderPreviewFoot(false, order, pendingMeta);
+        setTimeout(() => { document.getElementById('previewFrame').src = window._billBlobUrl; }, 50);
+      });
+    }
+
+    function closePreviewModal() {
+      document.getElementById('previewModal').classList.remove('open');
+    }
+
+    function renderPreviewFoot(approved, order, pendingMeta) {
+      const foot = document.getElementById('previewFoot');
+      if (!approved) {
+        foot.innerHTML = `
+          <button class="btn-cancel" id="rejectBillBtn">Reject</button>
+          <button class="btn-confirm" id="approvePrintBtn">Approve</button>
+        `;
+        document.getElementById('rejectBillBtn').onclick = () => {
+          // Rejected: discard order entirely, nothing saved
+          closePreviewModal();
+          renderOrders();
+          showTab('orders');
+        };
+        document.getElementById('approvePrintBtn').onclick = () => {
+          // Approved: now commit the order and client to storage
+          if (pendingMeta && pendingMeta.pending) {
+            const { newClient } = pendingMeta;
+            if (newClient) {
+              if (newClient.type === 'Roll') inv.clients.rolls.push(newClient.data);
+              else inv.clients.felts.push(newClient.data);
+            }
+            inv.orders.push(order);
+            sv();
+          }
+          renderPreviewFoot(true, order, pendingMeta);
+        };
+      } else {
+        foot.innerHTML = `
+          <div style="flex:1;color:var(--green);font-weight:bold;display:flex;align-items:center;">Approved! &#10003;</div>
+          <button class="btn-cancel" onclick="closePreviewModal()">Close</button>
+          <button class="btn-confirm" id="downloadPdfBtn">Download PDF</button>
+          <button class="btn-confirm" id="printPdfBtn" style="margin-left:8px;">Print</button>
+        `;
+        document.getElementById('downloadPdfBtn').onclick = () => {
+          const a = document.createElement('a');
+          a.href = window._billBlobUrl;
+          a.download = `Quotation_${order.id}.pdf`;
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        };
+        document.getElementById('printPdfBtn').onclick = () => {
+          document.getElementById('previewFrame').contentWindow.print();
+        };
+        // Refresh orders list in background now that order is committed
+        renderOrders();
+        showTab('orders');
+      }
+    }
+  </script>
+
+  <!-- REVERSAL MODAL -->
+  <div class="overlay" id="reversalModal">
+    <div class="modal" style="max-width:520px">
+      <div class="modal-head">
+        <div>
+          <div class="modal-title" style="color:var(--yellow)">&#8617; Reverse Felt Sale</div>
+          <div class="modal-sub">Undo a fulfilled felt order &mdash; units returned to inventory, bill deleted</div>
+        </div>
+        <button class="modal-x" onclick="closeReversalModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <!-- Order summary -->
+        <div class="info-box" style="margin-bottom:18px;line-height:1.9">
+          <div style="display:grid;grid-template-columns:110px 1fr;gap:2px 8px;font-size:12px">
+            <span style="color:var(--g500);font-weight:700;letter-spacing:.08em;text-transform:uppercase">Order ID</span>
+            <span id="revOrderId" style="font-weight:600"></span>
+            <span style="color:var(--g500);font-weight:700;letter-spacing:.08em;text-transform:uppercase">Customer</span>
+            <span id="revCustomer"></span>
+            <span style="color:var(--g500);font-weight:700;letter-spacing:.08em;text-transform:uppercase">Felt Code</span>
+            <span id="revFeltCode" style="font-weight:600"></span>
+            <span style="color:var(--g500);font-weight:700;letter-spacing:.08em;text-transform:uppercase">Units Sold</span>
+            <span id="revUnits" style="font-weight:600"></span>
+            <span style="color:var(--g500);font-weight:700;letter-spacing:.08em;text-transform:uppercase">Revenue</span>
+            <span id="revAmount" style="font-weight:600;color:var(--red)"></span>
+          </div>
+        </div>
+
+        <!-- Return location picker -->
+        <div class="fgrp" style="margin-bottom:14px">
+          <label class="flbl">Return Location *</label>
+          <input class="finp" type="text" id="revFeltLoc"
+            placeholder="e.g. Shelf A3, Warehouse 2, Store Room..."
+            autocomplete="off" />
+          <div style="font-size:11px;color:var(--g500);margin-top:5px;line-height:1.5">
+            &#9432;&nbsp;Type where the felt is being physically returned to. This will appear in the Inventory section under the <strong>Location</strong> column.
+          </div>
+        </div>
+
+        <div class="err-box" id="revErr"></div>
+
+        <!-- Warning -->
+        <div style="background:#fff8e1;border:1px solid #ffe082;padding:10px 14px;font-size:12px;color:#795548;margin-top:8px;line-height:1.6">
+          <strong>&#9888; This action will:</strong><br>
+          &bull; Restore units to the selected felt location<br>
+          &bull; Delete the bill from the Bills tab<br>
+          &bull; Deduct the revenue from totals<br>
+          &bull; Mark this order as <strong>REVERSED</strong> (kept for audit)
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-cancel" onclick="closeReversalModal()">Cancel</button>
+        <button class="btn-confirm" style="background:var(--yellow);color:#fff" onclick="confirmReversal()">&#8617; Confirm Reversal</button>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>
