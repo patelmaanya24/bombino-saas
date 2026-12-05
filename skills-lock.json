@@ -1,0 +1,40 @@
+{
+  "skills": {
+    "backend-architect": {
+      "commit": "9e05ce648f142a2231fa2f616bb0928f535e0fd7",
+      "computedHash": "4054ae4bc5634a219ba8e6fceeb6684fdc5fdd779009941daa8c6b30bbc86c5d",
+      "skillPath": "skills/backend-architect/SKILL.md",
+      "source": "sickn33/agentic-awesome-skills",
+      "sourceType": "github"
+    },
+    "deploy-to-vercel": {
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "computedHash": "66b99dfa063b1c405155e9bffd99c04ca3e312e81b168d540b757bb194b7400a",
+      "skillPath": "skills/deploy-to-vercel/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "frontend-api-integration-patterns": {
+      "commit": "9e05ce648f142a2231fa2f616bb0928f535e0fd7",
+      "computedHash": "0ba0afc3b6b7aed104adb76a3af3cfd62a0270aea94a318d43eb1fef5b8e0c10",
+      "skillPath": "skills/frontend-api-integration-patterns/SKILL.md",
+      "source": "sickn33/agentic-awesome-skills",
+      "sourceType": "github"
+    },
+    "neon-postgres": {
+      "commit": "c8a07aa24151d9bfec2013702360e84607be50e0",
+      "computedHash": "57d2b7c8f0523bc7e377ade5ab93a3d2ecb9515373df3c94b3b67f9a4ecb5a2e",
+      "skillPath": "skills/neon-postgres/SKILL.md",
+      "source": "neondatabase/agent-skills",
+      "sourceType": "github"
+    },
+    "vercel-react-best-practices": {
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "computedHash": "7991ed4fbecdac23f47c1a40c243e00a212a9e7f3604db93959b3ae11dffe299",
+      "skillPath": "skills/react-best-practices/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

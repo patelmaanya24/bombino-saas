@@ -1,6 +1,9 @@
 import os
+from pathlib import Path
 from pydantic import model_validator
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_ROOT_ENV_LOCAL = Path(__file__).resolve().parents[3] / ".env.local"
 
 
 class Settings(BaseSettings):
@@ -13,6 +16,7 @@ class Settings(BaseSettings):
         "DATABASE_URL",
         "postgresql+asyncpg://bombino:password@localhost:5432/bombino",
     )
+    DATABASE_URL_UNPOOLED: str = os.getenv("DATABASE_URL_UNPOOLED", "")
 
     # Security — RS256 asymmetric key pair (PEM strings).
     # Generate locally:
@@ -31,22 +35,15 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _require_rsa_keys(self) -> "Settings":
-        missing = []
-        if not self.JWT_PRIVATE_KEY.strip():
-            missing.append("JWT_PRIVATE_KEY")
-        if not self.JWT_PUBLIC_KEY.strip():
-            missing.append("JWT_PUBLIC_KEY")
-        if missing:
-            raise ValueError(
-                f"Missing required environment variable(s): {', '.join(missing)}. "
-                "Generate an RSA key pair and set them in your environment or .env file:\n"
-                "  openssl genrsa -out private.pem 2048\n"
-                "  openssl rsa -in private.pem -pubout -out public.pem"
-            )
+        # RSA keys are optional until JWT auth routes are enabled.
         return self
 
-    class Config:
-        case_sensitive = True
+    model_config = SettingsConfigDict(
+        env_file=(".env", ".env.local", str(_ROOT_ENV_LOCAL)),
+        env_file_encoding="utf-8",
+        case_sensitive=True,
+        extra="ignore",
+    )
 
 
 settings = Settings()

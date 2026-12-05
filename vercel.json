@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index.py" },
+    { "source": "/health", "destination": "/api/index.py" },
+    { "source": "/bombino.jpeg", "destination": "/bombino-saas/bombino.jpeg" },
+    { "source": "/tkb.jpeg", "destination": "/bombino-saas/tkb.jpeg" },
+    { "source": "/", "destination": "/bombino-saas/preview.html" }
+  ]
+}

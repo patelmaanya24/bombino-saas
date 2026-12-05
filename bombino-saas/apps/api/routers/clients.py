@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from typing import List, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 import uuid
 
 from database import get_db
@@ -10,40 +10,120 @@ from models import Client
 
 router = APIRouter()
 
-class ClientCreate(BaseModel):
+
+class ClientPayload(BaseModel):
+    id: Optional[str] = None
+    clientType: str = "roll"  # 'roll' | 'felt'
     name: str
-    client_type: str
+    address: Optional[str] = ""
+    state: Optional[str] = ""
+    gstin: Optional[str] = ""
+    ratePerSqm: Optional[float] = None
+    totalRate: Optional[float] = None
+    feltCode: Optional[str] = None
+    productRates: List[dict] = Field(default_factory=list)
+
+
+class ClientUpdate(BaseModel):
+    name: Optional[str] = None
     address: Optional[str] = None
     state: Optional[str] = None
     gstin: Optional[str] = None
-    rate_per_sqm: Optional[float] = None
-    total_rate: Optional[float] = None
+    ratePerSqm: Optional[float] = None
+    totalRate: Optional[float] = None
+    feltCode: Optional[str] = None
+    productRates: Optional[List[dict]] = None
 
-class ClientResponse(BaseModel):
-    id: uuid.UUID
-    name: str
-    client_type: str
-    address: Optional[str]
-    state: Optional[str]
-    gstin: Optional[str]
-    rate_per_sqm: Optional[float]
-    total_rate: Optional[float]
 
-    class Config:
-        from_attributes = True
+def _serialize_client(c: Client) -> dict:
+    data = {
+        "id": c.id,
+        "name": c.name,
+        "address": c.address or "",
+        "state": c.state or "",
+        "gstin": c.gstin or "",
+        "productRates": c.product_rates or [],
+    }
+    if c.rate_per_sqm is not None:
+        data["ratePerSqm"] = float(c.rate_per_sqm)
+    if c.total_rate is not None:
+        data["totalRate"] = float(c.total_rate)
+    if c.felt_code is not None:
+        data["feltCode"] = c.felt_code
+    return data
 
-@router.get("/", response_model=List[ClientResponse])
+
+@router.get("/", summary="List clients grouped or filtered by type")
 async def list_clients(type: Optional[str] = None, db: AsyncSession = Depends(get_db)):
-    query = select(Client).where(Client.is_deleted == False)
+    query = select(Client).where(Client.is_deleted == False).order_by(Client.created_at.asc())
     if type:
         query = query.where(Client.client_type == type)
-    result = await db.execute(query)
-    return result.scalars().all()
+        result = await db.execute(query)
+        return [_serialize_client(c) for c in result.scalars().all()]
 
-@router.post("/", response_model=ClientResponse)
-async def create_client(client: ClientCreate, db: AsyncSession = Depends(get_db)):
-    new_client = Client(**client.model_dump())
-    db.add(new_client)
+    result = await db.execute(query)
+    rows = result.scalars().all()
+    return {
+        "rolls": [_serialize_client(c) for c in rows if c.client_type == "roll"],
+        "felts": [_serialize_client(c) for c in rows if c.client_type == "felt"],
+    }
+
+
+@router.post("/", status_code=201, summary="Create a client")
+async def create_client(payload: ClientPayload, db: AsyncSession = Depends(get_db)):
+    client = Client(
+        id=payload.id or str(uuid.uuid4()),
+        client_type=payload.clientType.lower(),
+        name=payload.name,
+        address=payload.address,
+        state=payload.state,
+        gstin=payload.gstin,
+        rate_per_sqm=payload.ratePerSqm,
+        total_rate=payload.totalRate,
+        felt_code=payload.feltCode,
+        product_rates=payload.productRates,
+    )
+    db.add(client)
     await db.commit()
-    await db.refresh(new_client)
-    return new_client
+    await db.refresh(client)
+    return _serialize_client(client)
+
+
+@router.patch("/{client_id}", summary="Update a client")
+async def update_client(client_id: str, payload: ClientUpdate, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(Client).where(Client.id == client_id, Client.is_deleted == False))
+    client = result.scalar_one_or_none()
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+
+    if payload.name is not None:
+        client.name = payload.name
+    if payload.address is not None:
+        client.address = payload.address
+    if payload.state is not None:
+        client.state = payload.state
+    if payload.gstin is not None:
+        client.gstin = payload.gstin
+    if payload.ratePerSqm is not None:
+        client.rate_per_sqm = payload.ratePerSqm
+    if payload.totalRate is not None:
+        client.total_rate = payload.totalRate
+    if payload.feltCode is not None:
+        client.felt_code = payload.feltCode
+    if payload.productRates is not None:
+        client.product_rates = payload.productRates
+
+    await db.commit()
+    await db.refresh(client)
+    return _serialize_client(client)
+
+
+@router.delete("/{client_id}", summary="Soft-delete a client")
+async def delete_client(client_id: str, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(Client).where(Client.id == client_id, Client.is_deleted == False))
+    client = result.scalar_one_or_none()
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+    client.is_deleted = True
+    await db.commit()
+    return {"deleted": True, "id": client_id}
