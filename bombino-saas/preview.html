@@ -3305,14 +3305,10 @@
       generateBillPDF(order, company);
     }
 
-    async function fulfillOrder(oid) {
-      const o = inv.orders.find(x => x.id === oid);
-      if (!o || o.status !== 'APPROVED') return;
-
-      // Support both new multi-item orders (o.items[]) and old single-item orders
+    function _prepareInventoryAndBill(o) {
       const items = o.items && o.items.length ? o.items : [{
         type: o.type, itemId: o.type === 'Roll' ? o.rollId : o.feltId,
-        code: o.code, y: o.y, x: o.x, corner: o.corner, units: o.units
+        code: o.code, y: o.y, x: o.x, corner: o.corner, units: o.units, ratePerSqm: o.ratePerSqm
       }];
 
       const rollUpdates = new Map();
@@ -3321,21 +3317,27 @@
       for (const item of items) {
         if (item.type === 'Roll') {
           const roll = inv.rolls.find(r => r.id === item.itemId);
-          if (!roll) return alert('Roll not found: ' + item.code);
+          if (!roll) { alert('Roll not found: ' + item.code); return null; }
           const draft = rollUpdates.get(roll) || {
             cuts: [...(roll.cuts || [])],
             status: roll.status
           };
           const simRoll = { ...roll, cuts: draft.cuts, status: draft.status };
-          if (!canFitCut(simRoll, item.y, item.x, 1, item.corner)) return alert(`Not enough fabric space for ${item.y}m \u00d7 ${item.x}m cut on ${item.code}.`);
-          draft.cuts.push({ id: Date.now() + '', y: item.y, x: item.x, corner: item.corner, customer: o.customer, date: o.date, orderId: oid });
+          if (!canFitCut(simRoll, item.y, item.x, 1, item.corner)) {
+            alert(`Not enough fabric space for ${item.y}m \u00d7 ${item.x}m cut on ${item.code}.`);
+            return null;
+          }
+          draft.cuts.push({ id: Date.now() + '', y: item.y, x: item.x, corner: item.corner, customer: o.customer, date: o.date, orderId: o.id });
           if (draft.status === 'SEAL PACKED') draft.status = 'ONGOING';
           rollUpdates.set(roll, draft);
         } else {
           const felt = inv.felts.find(f => f.id === item.itemId);
-          if (!felt) return alert('Felt not found: ' + item.code);
+          if (!felt) { alert('Felt not found: ' + item.code); return null; }
           const currentUnits = feltUpdates.has(felt) ? feltUpdates.get(felt).units : felt.units;
-          if (item.units > currentUnits) return alert(`Not enough units for ${item.code}. Need ${item.units}, have ${currentUnits}.`);
+          if (item.units > currentUnits) {
+            alert(`Not enough units for ${item.code}. Need ${item.units}, have ${currentUnits}.`);
+            return null;
+          }
           feltUpdates.set(felt, { units: currentUnits - item.units });
         }
       }
@@ -3350,15 +3352,51 @@
       const newBill = {
         id: billId, type: o.type, customer: o.customer, address: o.address,
         code: billCode, y: billY, x: billX, ratePerSqm: billRate, units: billUnits,
-        totalPrice: o.totalPrice || 0, date: o.date, orderId: oid
+        totalPrice: o.totalPrice || 0, date: o.date, orderId: o.id
       };
+
+      return { items, rollUpdates, feltUpdates, newBill };
+    }
+
+    async function fulfillOrder(oid) {
+      const o = inv.orders.find(x => x.id === oid);
+      if (!o || o.status !== 'APPROVED') return;
+
+      const items = o.items && o.items.length ? o.items : [{
+        type: o.type, itemId: o.type === 'Roll' ? o.rollId : o.feltId,
+        code: o.code, y: o.y, x: o.x, corner: o.corner, units: o.units
+      }];
+
+      // If inventory & bill were already applied when the generated bill was approved, only mark FULFILLED
+      if (o._inventoryApplied) {
+        try {
+          await api.updateOrder(o.id, { status: 'FULFILLED' });
+        } catch (err) {
+          showApiError('Failed to fulfil order: ' + err.message);
+          alert('Failed to fulfil order: ' + err.message);
+          return;
+        }
+        o.status = 'FULFILLED';
+        addNotification({
+          forRole: 'Owner',
+          title: 'Order Fulfilled \u2714',
+          body: `Order ${o.id} for ${o.customer} (${items.length} item(s)) has been fulfilled by the warehouse.`,
+        });
+        renderOrders(); renderRolls(); renderFelts(); renderBills();
+        return;
+      }
+
+      const prep = _prepareInventoryAndBill(o);
+      if (!prep) return;
+      const { rollUpdates, feltUpdates, newBill } = prep;
+      const billExists = inv.bills.some(b => b.orderId === oid);
 
       try {
         await Promise.all([
           ...Array.from(rollUpdates.entries()).map(([r, upd]) => api.updateRoll(r.id, upd)),
           ...Array.from(feltUpdates.entries()).map(([f, upd]) => api.updateFelt(f.id, upd)),
-          api.updateOrder(o.id, { status: 'FULFILLED' }),
-          api.createBill(newBill),
+          api.updateOrder(o.id, { status: 'FULFILLED', _inventoryApplied: true }),
+          ...(billExists ? [] : [api.createBill(newBill)]),
         ]);
       } catch (err) {
         showApiError('Failed to fulfil order: ' + err.message);
@@ -3369,7 +3407,8 @@
       rollUpdates.forEach((upd, r) => { r.cuts = upd.cuts; r.status = upd.status; });
       feltUpdates.forEach((upd, f) => { f.units = upd.units; });
       o.status = 'FULFILLED';
-      inv.bills.push(newBill);
+      o._inventoryApplied = true;
+      if (!billExists) inv.bills.push(newBill);
       addNotification({
         forRole: 'Owner',
         title: 'Order Fulfilled \u2714',
@@ -5866,8 +5905,11 @@
           showTab('orders');
         };
         document.getElementById('approvePrintBtn').onclick = async () => {
-          // Approved: now commit the order and client to storage
+          // Approved: commit order, client, inventory deduction, and bill immediately
           if (pendingMeta && pendingMeta.pending) {
+            const prep = _prepareInventoryAndBill(order);
+            if (!prep) return;
+            const { rollUpdates, feltUpdates, newBill } = prep;
             const { newClient } = pendingMeta;
             try {
               if (newClient) {
@@ -5877,8 +5919,20 @@
               }
               order._billBase64 = window._previewBillBase64 || null;
               order._challanBase64 = window._previewChallanBase64 || null;
+              order.status = 'APPROVED';
+              order._inventoryApplied = true;
               await api.createOrder(order);
+              await Promise.all([
+                ...Array.from(rollUpdates.entries()).map(([r, upd]) => api.updateRoll(r.id, upd)),
+                ...Array.from(feltUpdates.entries()).map(([f, upd]) => api.updateFelt(f.id, upd)),
+                api.createBill(newBill),
+              ]);
+              rollUpdates.forEach((upd, r) => { r.cuts = upd.cuts; r.status = upd.status; });
+              feltUpdates.forEach((upd, f) => { f.units = upd.units; });
               inv.orders.push(order);
+              inv.bills.push(newBill);
+              renderAll();
+              renderBills();
             } catch (err) {
               showApiError('Failed to save order: ' + err.message);
               alert('Failed to save order: ' + err.message);
