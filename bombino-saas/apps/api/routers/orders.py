@@ -17,6 +17,9 @@ _CORE_KEYS = {
 
 
 def _serialize_order(o: Order) -> dict:
+    items = o.items or []
+    first = items[0] if items else {}
+    code = o.code or (", ".join(it.get("code", "") for it in items if it.get("code")) or None)
     data = dict(o.extra_data or {})
     data.update({
         "id": o.id,
@@ -27,15 +30,15 @@ def _serialize_order(o: Order) -> dict:
         "state": o.state or "",
         "gstin": o.gstin or "",
         "status": o.status,
-        "items": o.items or [],
-        "rollId": o.roll_id,
-        "feltId": o.felt_id,
-        "code": o.code,
-        "y": o.y,
-        "x": o.x,
-        "corner": o.corner,
-        "units": o.units,
-        "ratePerSqm": o.rate_per_sqm,
+        "items": items,
+        "rollId": o.roll_id or (first.get("itemId") if first.get("type") == "Roll" else None),
+        "feltId": o.felt_id or (first.get("itemId") if first.get("type") == "Felt" else None),
+        "code": code,
+        "y": o.y if o.y is not None else first.get("y"),
+        "x": o.x if o.x is not None else first.get("x"),
+        "corner": o.corner or first.get("corner"),
+        "units": o.units if o.units is not None else first.get("units"),
+        "ratePerSqm": o.rate_per_sqm if o.rate_per_sqm is not None else first.get("ratePerSqm"),
         "totalPrice": float(o.total_price or 0),
         "productId": o.product_id,
         "date": o.date,

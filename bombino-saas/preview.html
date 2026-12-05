@@ -1668,6 +1668,13 @@
 </head>
 
 <body>
+  <div id="apiErrorBanner" style="display:none;position:fixed;top:0;left:0;right:0;z-index:99999;background:#b91c1c;color:#fff;padding:10px 16px;font-size:13px;font-weight:600;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 2px 8px rgba(0,0,0,0.25);">
+    <span id="apiErrorBannerText">Backend connection error.</span>
+    <div style="display:flex;gap:8px;flex-shrink:0;">
+      <button type="button" onclick="loadInitialState()" style="background:#fff;color:#b91c1c;border:none;border-radius:4px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;">Retry</button>
+      <button type="button" onclick="clearApiError()" style="background:transparent;color:#fff;border:1px solid rgba(255,255,255,0.6);border-radius:4px;padding:4px 8px;font-size:12px;cursor:pointer;">Dismiss</button>
+    </div>
+  </div>
   <!-- LOGIN -->
   <div id="loginPage">
     <div class="login-card">
@@ -2604,21 +2611,48 @@
     let _apiLoading = false;
     let _apiError = null;
 
-    const API_BASE = '/api/v1';
+    const API_BASE = window.location.protocol === 'file:' ? 'http://127.0.0.1:8000/api/v1' : '/api/v1';
+
+    function showApiError(msg) {
+      _apiError = msg || 'Backend request failed';
+      const banner = document.getElementById('apiErrorBanner');
+      const textEl = document.getElementById('apiErrorBannerText');
+      if (banner && textEl) {
+        textEl.textContent = '⚠ ' + _apiError;
+        banner.style.display = 'flex';
+      }
+      _setApiStatus(false, _apiError);
+    }
+
+    function clearApiError() {
+      _apiError = null;
+      const banner = document.getElementById('apiErrorBanner');
+      if (banner) banner.style.display = 'none';
+      _setApiStatus(false, null);
+    }
 
     async function _apiFetch(path, options = {}) {
-      const res = await fetch(`${API_BASE}${path}`, {
-        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-        ...options,
-      });
+      let res;
+      try {
+        res = await fetch(`${API_BASE}${path}`, {
+          headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+          ...options,
+        });
+      } catch (networkErr) {
+        const msg = `Cannot reach backend API (${API_BASE}${path}): ${networkErr.message}. Changes were not saved.`;
+        showApiError(msg);
+        throw new Error(msg);
+      }
       if (!res.ok) {
         let msg = `Request failed (${res.status})`;
         try {
           const err = await res.json();
           msg = err.detail || err.title || msg;
         } catch (_) {}
+        showApiError(msg);
         throw new Error(msg);
       }
+      clearApiError();
       if (res.status === 204) return null;
       return res.json();
     }
@@ -2679,7 +2713,7 @@
         }
       } catch (err) {
         console.error('Failed to load state from API:', err);
-        _setApiStatus(false, err.message);
+        showApiError('Failed to load data from backend: ' + err.message);
       }
     }
 
@@ -2702,41 +2736,49 @@
       return entry ? entry.rate : null;
     }
 
-    function recordClientProductRate(type, clientInfo, productId, rate, unit) {
+    async function recordClientProductRate(type, clientInfo, productId, rate, unit) {
       if (!clientInfo || !clientInfo.name || !productId || !rate) return;
       const isRoll = type !== 'Felt';
       const clients = isRoll ? inv.clients.rolls : inv.clients.felts;
       // Find existing client by name (case-insensitive)
       let client = clients.find(c => c.name.toLowerCase() === clientInfo.name.toLowerCase());
       let isNew = false;
+      const targetUnit = unit || (isRoll ? 'sqm' : 'pc');
       if (!client) {
         isNew = true;
-        // Create new client entry
         client = {
           id: 'c-' + Date.now().toString(36),
           name: clientInfo.name,
           address: clientInfo.address || '',
           state: clientInfo.state || '',
           gstin: clientInfo.gstin || '',
-          productRates: []
+          productRates: [{ productId, rate, unit: targetUnit }]
         };
         if (isRoll) client.ratePerSqm = rate;
         else client.totalRate = rate;
+      } else {
+        const nextRates = [...(client.productRates || [])];
+        const existingIdx = nextRates.findIndex(pr => pr.productId === productId);
+        if (existingIdx >= 0) {
+          nextRates[existingIdx] = { ...nextRates[existingIdx], rate, unit: targetUnit };
+        } else {
+          nextRates.push({ productId, rate, unit: targetUnit });
+        }
+        try {
+          await api.updateClient(client.id, { productRates: nextRates });
+          client.productRates = nextRates;
+        } catch (err) {
+          console.error('Failed to update client product rate:', err);
+          showApiError('Failed to save client rate: ' + err.message);
+        }
+        return;
+      }
+      try {
+        await api.createClient({ ...client, clientType: isRoll ? 'roll' : 'felt' });
         clients.push(client);
-      }
-      if (!client.productRates) client.productRates = [];
-      // Update or add product rate
-      const existing = client.productRates.find(pr => pr.productId === productId);
-      if (existing) {
-        existing.rate = rate;
-        existing.unit = unit || (isRoll ? 'sqm' : 'pc');
-      } else {
-        client.productRates.push({ productId, rate, unit: unit || (isRoll ? 'sqm' : 'pc') });
-      }
-      if (isNew) {
-        api.createClient({ ...client, clientType: isRoll ? 'roll' : 'felt' }).catch(console.error);
-      } else {
-        api.updateClient(client.id, { productRates: client.productRates }).catch(console.error);
+      } catch (err) {
+        console.error('Failed to create client:', err);
+        showApiError('Failed to save client: ' + err.message);
       }
     }
 
@@ -3193,9 +3235,15 @@
       const cl = { TL: 'Top-Left', TR: 'Top-Right', BL: 'Bottom-Left', BR: 'Bottom-Right' };
       b.innerHTML = inv.orders.map(o => {
         const statusClass = 'badge-' + o.status.toLowerCase().replace(' ', '-');
+        const firstIt = (o.items && o.items[0]) || {};
         const itemCount = o.items && o.items.length > 1 ? o.items.length : 0;
-        const dims = itemCount ? `${itemCount} items` : (o.type === 'Roll' ? `${o.y}&times;${o.x}m` : `${o.units} units`);
-        const corner = o.corner ? cl[o.corner] : '&mdash;';
+        const dispCode = o.code || (o.items && o.items.length ? o.items.map(it => it.code).filter(Boolean).join(', ') : '') || '&mdash;';
+        const dispY = o.y ?? firstIt.y;
+        const dispX = o.x ?? firstIt.x;
+        const dispUnits = o.units ?? firstIt.units;
+        const dispCorner = o.corner || firstIt.corner;
+        const dims = itemCount ? `${itemCount} items` : (o.type === 'Roll' ? (dispY != null && dispX != null ? `${dispY}&times;${dispX}m` : '&mdash;') : `${dispUnits ?? 0} units`);
+        const corner = dispCorner ? cl[dispCorner] : '&mdash;';
         const price = o.totalPrice ? `&#8377;${o.totalPrice.toFixed(2)}` : '&mdash;';
         const approveBtn = o.status === 'PENDING'
           ? `<button class="btn btn-black" style="padding:4px 10px;font-size:11px;background:#1a5fba" onclick="approveOrder('${o.id}')">&check; Approve</button>`
@@ -3213,7 +3261,7 @@
       <td class="dim-mono" style="font-size:12px">${o.id}</td>
       <td><strong>${o.customer}</strong><br><span style="font-size:11px;color:#777">${o.address || ''}</span></td>
       <td><span class="badge ${o.type === 'Roll' ? 'badge-ongoing' : 'badge-sealed'}">${o.type}</span></td>
-      <td class="dim-mono">${o.code}</td>
+      <td class="dim-mono">${dispCode}</td>
       <td class="dim-mono">${dims}</td>
       <td style="font-size:12px">${corner}</td>
       <td class="dim-mono">${price}</td>
@@ -3257,7 +3305,7 @@
       generateBillPDF(order, company);
     }
 
-    function fulfillOrder(oid) {
+    async function fulfillOrder(oid) {
       const o = inv.orders.find(x => x.id === oid);
       if (!o || o.status !== 'APPROVED') return;
 
@@ -3267,51 +3315,80 @@
         code: o.code, y: o.y, x: o.x, corner: o.corner, units: o.units
       }];
 
-      const touchedRolls = new Set();
-      const touchedFelts = new Set();
+      const rollUpdates = new Map();
+      const feltUpdates = new Map();
 
       for (const item of items) {
         if (item.type === 'Roll') {
           const roll = inv.rolls.find(r => r.id === item.itemId);
           if (!roll) return alert('Roll not found: ' + item.code);
-          if (!canFitCut(roll, item.y, item.x, 1, item.corner)) return alert(`Not enough fabric space for ${item.y}m \u00d7 ${item.x}m cut on ${item.code}.`);
-          roll.cuts.push({ id: Date.now() + '', y: item.y, x: item.x, corner: item.corner, customer: o.customer, date: o.date, orderId: oid });
-          if (roll.status === 'SEAL PACKED') roll.status = 'ONGOING';
-          touchedRolls.add(roll);
+          const draft = rollUpdates.get(roll) || {
+            cuts: [...(roll.cuts || [])],
+            status: roll.status
+          };
+          const simRoll = { ...roll, cuts: draft.cuts, status: draft.status };
+          if (!canFitCut(simRoll, item.y, item.x, 1, item.corner)) return alert(`Not enough fabric space for ${item.y}m \u00d7 ${item.x}m cut on ${item.code}.`);
+          draft.cuts.push({ id: Date.now() + '', y: item.y, x: item.x, corner: item.corner, customer: o.customer, date: o.date, orderId: oid });
+          if (draft.status === 'SEAL PACKED') draft.status = 'ONGOING';
+          rollUpdates.set(roll, draft);
         } else {
           const felt = inv.felts.find(f => f.id === item.itemId);
           if (!felt) return alert('Felt not found: ' + item.code);
-          if (item.units > felt.units) return alert(`Not enough units for ${item.code}. Need ${item.units}, have ${felt.units}.`);
-          felt.units -= item.units;
-          touchedFelts.add(felt);
+          const currentUnits = feltUpdates.has(felt) ? feltUpdates.get(felt).units : felt.units;
+          if (item.units > currentUnits) return alert(`Not enough units for ${item.code}. Need ${item.units}, have ${currentUnits}.`);
+          feltUpdates.set(felt, { units: currentUnits - item.units });
         }
       }
 
-      o.status = 'FULFILLED';
+      const firstItem = items[0] || {};
+      const billCode = o.code || items.map(it => it.code).filter(Boolean).join(', ') || '';
+      const billY = o.y ?? firstItem.y ?? null;
+      const billX = o.x ?? firstItem.x ?? null;
+      const billRate = o.ratePerSqm ?? firstItem.ratePerSqm ?? null;
+      const billUnits = o.units ?? firstItem.units ?? null;
       const billId = 'BILL-' + String(inv.bills.length + 1).padStart(3, '0') + '-' + Date.now().toString(36).slice(-3);
       const newBill = {
         id: billId, type: o.type, customer: o.customer, address: o.address,
-        code: o.code, y: o.y, x: o.x, ratePerSqm: o.ratePerSqm, units: o.units,
-        totalPrice: o.totalPrice, date: o.date, orderId: oid
+        code: billCode, y: billY, x: billX, ratePerSqm: billRate, units: billUnits,
+        totalPrice: o.totalPrice || 0, date: o.date, orderId: oid
       };
+
+      try {
+        await Promise.all([
+          ...Array.from(rollUpdates.entries()).map(([r, upd]) => api.updateRoll(r.id, upd)),
+          ...Array.from(feltUpdates.entries()).map(([f, upd]) => api.updateFelt(f.id, upd)),
+          api.updateOrder(o.id, { status: 'FULFILLED' }),
+          api.createBill(newBill),
+        ]);
+      } catch (err) {
+        showApiError('Failed to fulfil order: ' + err.message);
+        alert('Failed to fulfil order: ' + err.message);
+        return;
+      }
+
+      rollUpdates.forEach((upd, r) => { r.cuts = upd.cuts; r.status = upd.status; });
+      feltUpdates.forEach((upd, f) => { f.units = upd.units; });
+      o.status = 'FULFILLED';
       inv.bills.push(newBill);
-      touchedRolls.forEach(r => api.updateRoll(r.id, { cuts: r.cuts, status: r.status }).catch(console.error));
-      touchedFelts.forEach(f => api.updateFelt(f.id, { units: f.units }).catch(console.error));
-      api.updateOrder(o.id, { status: 'FULFILLED' }).catch(console.error);
-      api.createBill(newBill).catch(console.error);
       addNotification({
         forRole: 'Owner',
         title: 'Order Fulfilled \u2714',
         body: `Order ${o.id} for ${o.customer} (${items.length} item(s)) has been fulfilled by the warehouse.`,
       });
-      renderOrders(); renderRolls(); renderFelts();
+      renderOrders(); renderRolls(); renderFelts(); renderBills();
     }
 
-    function approveOrder(oid) {
+    async function approveOrder(oid) {
       const o = inv.orders.find(x => x.id === oid);
       if (!o || o.status !== 'PENDING') return;
+      try {
+        await api.updateOrder(o.id, { status: 'APPROVED' });
+      } catch (err) {
+        showApiError('Failed to approve order: ' + err.message);
+        alert('Failed to approve order: ' + err.message);
+        return;
+      }
       o.status = 'APPROVED';
-      api.updateOrder(o.id, { status: 'APPROVED' }).catch(console.error);
       const itemCount = (o.items && o.items.length) ? o.items.length : 1;
       addNotification({
         forRole: 'Warehouse Manager',
@@ -3332,7 +3409,10 @@
         timestamp: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
       };
       inv.notifications.unshift(notif);
-      api.createNotification(notif).catch(console.error);
+      api.createNotification(notif).catch(err => {
+        console.error(err);
+        showApiError('Failed to save notification: ' + err.message);
+      });
       renderNotifBadge();
     }
 
@@ -3594,19 +3674,32 @@
       openClientModal(type, id);
     }
 
-    function deleteClient(type, id, productId) {
+    async function deleteClient(type, id, productId) {
       const catKey = type === 'Felt' ? 'felts' : 'rolls';
       const client = (inv.clients[catKey] || []).find(c => c.id === id);
       if (!client) return;
 
       if (productId && client.productRates && client.productRates.length > 1) {
         if (!confirm(`Delete rate for product (${getProductLabel(productId)})?`)) return;
-        client.productRates = client.productRates.filter(pr => pr.productId !== productId);
-        api.updateClient(id, { productRates: client.productRates }).catch(console.error);
+        const nextRates = client.productRates.filter(pr => pr.productId !== productId);
+        try {
+          await api.updateClient(id, { productRates: nextRates });
+          client.productRates = nextRates;
+        } catch (err) {
+          showApiError('Failed to update client: ' + err.message);
+          alert('Failed to update client: ' + err.message);
+          return;
+        }
       } else {
         if (!confirm(`Delete client "${client.name}"?`)) return;
-        inv.clients[catKey] = inv.clients[catKey].filter(c => c.id !== id);
-        api.deleteClient(id).catch(console.error);
+        try {
+          await api.deleteClient(id);
+          inv.clients[catKey] = inv.clients[catKey].filter(c => c.id !== id);
+        } catch (err) {
+          showApiError('Failed to delete client: ' + err.message);
+          alert('Failed to delete client: ' + err.message);
+          return;
+        }
       }
       renderClients();
     }
@@ -3614,7 +3707,7 @@
     function closeClientModal() { document.getElementById('clientModal').classList.remove('open'); }
     document.getElementById('clientModal').addEventListener('click', e => { if (e.target === document.getElementById('clientModal')) closeClientModal(); });
 
-    function saveClient() {
+    async function saveClient() {
       const name = document.getElementById('cName').value.trim();
       const addr = document.getElementById('cAddr').value.trim();
       const state = document.getElementById('cState').value.trim();
@@ -3636,23 +3729,29 @@
         }
       });
 
-      if (_clientEditId) {
-        const c = inv.clients[catKey].find(x => x.id === _clientEditId);
-        if (c) {
-          c.name = name;
-          c.address = addr;
-          c.state = state;
-          c.gstin = gstin;
-          c.productRates = productRates;
-          api.updateClient(c.id, { name, address: addr, state, gstin, productRates }).catch(console.error);
+      try {
+        if (_clientEditId) {
+          const c = inv.clients[catKey].find(x => x.id === _clientEditId);
+          if (c) {
+            await api.updateClient(c.id, { name, address: addr, state, gstin, productRates });
+            c.name = name;
+            c.address = addr;
+            c.state = state;
+            c.gstin = gstin;
+            c.productRates = productRates;
+          }
+        } else {
+          const newClient = {
+            id: (cat === 'Felt' ? 'fc' : 'rc') + Date.now(),
+            name, address: addr, state, gstin, productRates
+          };
+          await api.createClient({ ...newClient, clientType: cat === 'Felt' ? 'felt' : 'roll' });
+          inv.clients[catKey].push(newClient);
         }
-      } else {
-        const newClient = {
-          id: (cat === 'Felt' ? 'fc' : 'rc') + Date.now(),
-          name, address: addr, state, gstin, productRates
-        };
-        inv.clients[catKey].push(newClient);
-        api.createClient({ ...newClient, clientType: cat === 'Felt' ? 'felt' : 'roll' }).catch(console.error);
+      } catch (err) {
+        errEl.textContent = 'Failed to save client: ' + err.message;
+        errEl.style.display = 'block';
+        return;
       }
 
       closeClientModal();
@@ -3717,7 +3816,7 @@
       if (el && document.getElementById('lotItemsBody').children.length > 1) el.remove();
     }
 
-    function saveLot() {
+    async function saveLot() {
       const type = document.getElementById('addType').value;
       const lotCode = document.getElementById('addLotCode').value.trim();
       const company = document.getElementById('addCompany').value;
@@ -3754,18 +3853,23 @@
       items.forEach(item => {
         const id = Date.now() + '_' + Math.random().toString(36).slice(2, 6);
         if (isRoll) {
-          const obj = { id, code: item.code, company, y: item.y, x: item.x, status: 'SEAL PACKED', cuts: [], productId, lotCode };
-          inv.rolls.push(obj);
-          batchPayload.push(obj);
+          batchPayload.push({ id, code: item.code, company, y: item.y, x: item.x, status: 'SEAL PACKED', cuts: [], productId, lotCode });
         } else {
-          const obj = { id, code: item.code, company, units: item.units, productId, lotCode };
-          inv.felts.push(obj);
-          batchPayload.push(obj);
+          batchPayload.push({ id, code: item.code, company, units: item.units, productId, lotCode });
         }
       });
 
-      if (isRoll) api.createRollsBatch(batchPayload).catch(console.error);
-      else api.createFeltsBatch(batchPayload).catch(console.error);
+      try {
+        if (isRoll) {
+          await api.createRollsBatch(batchPayload);
+          inv.rolls.push(...batchPayload);
+        } else {
+          await api.createFeltsBatch(batchPayload);
+          inv.felts.push(...batchPayload);
+        }
+      } catch (err) {
+        return showErr('Failed to save lot: ' + err.message);
+      }
       closeAdd(); renderAll();
     }
 
@@ -3842,13 +3946,8 @@
         if (!canFitCut(testRoll, y, x, 1, oSelectedCorner)) return showErr(`Not enough fabric space for ${y}m \u00d7 ${x}m cut.`);
 
         const area = y * x;
-        if (isExisting) {
-          ratePerSqm = parseFloat(document.getElementById('oPrice').value) || 0;
-          totalPrice = area * ratePerSqm;
-        } else {
-          totalPrice = parseFloat(document.getElementById('oPrice').value) || 0;
-          ratePerSqm = area > 0 ? totalPrice / area : 0;
-        }
+        ratePerSqm = parseFloat(document.getElementById('oPrice').value) || 0;
+        totalPrice = area * ratePerSqm;
         pendingOrderItems.push({ type: 'Roll', itemId, code: roll.code, y, x, corner: oSelectedCorner, ratePerSqm, totalPrice, company: roll.company });
         onBillCompanyChange(); // refresh mismatch warning
       } else {
@@ -4137,7 +4236,7 @@
       el.innerHTML = cuts.map(c => `<div class="cut-rec"><div class="cut-dims">${c.y}\u00d7${c.x}m</div><div class="cut-meta">${c.customer || '&mdash;'} &middot; ${c.date}</div></div>`).join('');
     }
 
-    function saveOrder() {
+    async function saveOrder() {
       const isExisting = document.getElementById('oClientExisting').checked;
       const customer = document.getElementById('oCust').value.trim();
       const address = document.getElementById('oAddr').value.trim();
@@ -4163,6 +4262,8 @@
         recordClientProductRate(it.type, { name: customer, address, state, gstin }, pId, rVal, it.type === 'Roll' ? 'sqm' : 'pc');
       });
 
+      const firstItem = pendingOrderItems[0] || {};
+      const allCodes = pendingOrderItems.map(it => it.code).filter(Boolean).join(', ');
       const orderData = {
         id: 'ORD-' + Date.now().toString().slice(-6),
         customer, address, state, gstin,
@@ -4174,19 +4275,32 @@
         status: 'PENDING',
         date,
         totalPrice,
+        rollId: firstItem.type === 'Roll' ? firstItem.itemId : null,
+        feltId: firstItem.type === 'Felt' ? firstItem.itemId : null,
+        code: allCodes || firstItem.code || '',
+        y: firstItem.y ?? null,
+        x: firstItem.x ?? null,
+        corner: firstItem.corner ?? null,
+        units: firstItem.units ?? null,
+        ratePerSqm: firstItem.ratePerSqm ?? null,
         items: pendingOrderItems.map(it => ({ ...it }))
       };
 
       const genBill = document.getElementById('oGenBill').checked;
       const genChallan = document.getElementById('oGenChallan').checked;
-      closeOrder();
 
       if (genBill) {
+        closeOrder();
         generateBillPDF(orderData, billingCompany, { pending: true, _wantsChallan: genChallan });
       } else {
-        inv.orders.push(orderData);
-        api.createOrder(orderData).catch(console.error);
-        renderOrders(); showTab('orders');
+        try {
+          await api.createOrder(orderData);
+          inv.orders.push(orderData);
+          closeOrder();
+          renderOrders(); showTab('orders');
+        } catch (err) {
+          showErr('Failed to create order: ' + err.message);
+        }
       }
     }
 
@@ -4639,8 +4753,8 @@
       rb.innerHTML = rollBills.length ? rollBills.map(b => `<tr>
     <td class="dim-mono" style="font-size:11px">${b.id}</td>
     <td><strong>${b.customer}</strong><br><span style="font-size:11px;color:#777">${b.address || ''}</span></td>
-    <td class="dim-mono">${b.code}</td>
-    <td class="dim-mono">${b.y}\u00d7${b.x}m</td>
+    <td class="dim-mono">${b.code || '&mdash;'}</td>
+    <td class="dim-mono">${b.y != null && b.x != null ? `${b.y}\u00d7${b.x}m` : '&mdash;'}</td>
     <td class="dim-mono">&#8377;${(b.ratePerSqm || 0).toFixed(2)}</td>
     <td class="dim-mono"><strong>&#8377;${(b.totalPrice || 0).toFixed(2)}</strong></td>
     <td style="font-size:11px;color:#777">${b.date}</td>
@@ -4649,7 +4763,7 @@
       fb.innerHTML = feltBills.length ? feltBills.map(b => `<tr>
     <td class="dim-mono" style="font-size:11px">${b.id}</td>
     <td><strong>${b.customer}</strong><br><span style="font-size:11px;color:#777">${b.address || ''}</span></td>
-    <td class="dim-mono">${b.code}</td>
+    <td class="dim-mono">${b.code || '&mdash;'}</td>
     <td class="dim-mono">${b.units || 1}</td>
     <td class="dim-mono"><strong>&#8377;${(b.totalPrice || 0).toFixed(2)}</strong></td>
     <td style="font-size:11px;color:#777">${b.date}</td>
@@ -4697,7 +4811,7 @@
       if (rrm) rrm.addEventListener('click', e => { if (e.target === rrm) closeRollReversalModal(); });
     });
 
-    function confirmRollReversal() {
+    async function confirmRollReversal() {
       const errEl = document.getElementById('rrErr');
       const showErr = msg => { errEl.textContent = msg; errEl.style.display = 'block'; };
       if (!_rollReversalOrderId) return showErr('No order selected.');
@@ -4711,34 +4825,40 @@
       const billItems = (o.items && o.items.length) ? o.items : [{
         itemId: o.rollId, y: o.y, x: o.x, units: o.units || 1, corner: o.corner
       }];
-      const touchedRolls = new Set();
+      const rollUpdates = new Map();
       billItems.forEach(item => {
         const roll = inv.rolls.find(r => r.id === item.itemId);
         if (!roll) return;
-        // Mark cuts added by this order as reversed
+        const draftCuts = rollUpdates.get(roll) || (roll.cuts || []).map(c => ({ ...c }));
         let marked = 0;
         const needed = item.units || 1;
-        (roll.cuts || []).forEach(cut => {
+        draftCuts.forEach(cut => {
           if (marked < needed && !cut.reversed &&
             Math.abs(cut.y - item.y) < 0.001 && Math.abs(cut.x - item.x) < 0.001) {
             cut.reversed = true;
             cut.reversedOrderId = o.id;
             marked++;
-            touchedRolls.add(roll);
+            rollUpdates.set(roll, draftCuts);
           }
         });
       });
 
-      // Delete associated bill
+      const reversedAt = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      try {
+        await Promise.all([
+          ...Array.from(rollUpdates.entries()).map(([r, cuts]) => api.updateRoll(r.id, { cuts })),
+          api.deleteBillsByOrder(o.id),
+          api.updateOrder(o.id, { status: 'REVERSED', reversed: true, reversedAt }),
+        ]);
+      } catch (err) {
+        return showErr('Failed to reverse order: ' + err.message);
+      }
+
+      rollUpdates.forEach((cuts, r) => { r.cuts = cuts; });
       inv.bills = inv.bills.filter(b => b.orderId !== o.id);
-
-      // Mark order REVERSED
       o.status = 'REVERSED';
-      o.reversedAt = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      o.reversedAt = reversedAt;
 
-      touchedRolls.forEach(r => api.updateRoll(r.id, { cuts: r.cuts }).catch(console.error));
-      api.deleteBillsByOrder(o.id).catch(console.error);
-      api.updateOrder(o.id, { status: 'REVERSED', reversed: true, reversedAt: o.reversedAt }).catch(console.error);
       closeRollReversalModal();
       renderOrders();
       renderRolls();
@@ -4782,7 +4902,7 @@
       if (rm) rm.addEventListener('click', e => { if (e.target === rm) closeReversalModal(); });
     });
 
-    function confirmReversal() {
+    async function confirmReversal() {
       const errEl = document.getElementById('revErr');
       const showErr = msg => { errEl.textContent = msg; errEl.style.display = 'block'; };
 
@@ -4800,7 +4920,6 @@
       const felt = inv.felts.find(f => f.id === o.feltId);
       if (!felt) return showErr('Original felt not found in inventory.');
 
-      // 1. Create a brand new felt item in the inventory (new row)
       const newFeltId = 'rev-' + Date.now();
       const newFelt = {
         id: newFeltId,
@@ -4809,21 +4928,25 @@
         units: o.units || 0,
         location: locationText
       };
+      const reversedAt = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+      try {
+        await Promise.all([
+          api.createFelt(newFelt),
+          api.deleteBillsByOrder(o.id),
+          api.updateOrder(o.id, { status: 'REVERSED', reversed: true, reversedAt, returnLocation: locationText, returnFeltId: newFeltId }),
+        ]);
+      } catch (err) {
+        return showErr('Failed to reverse order: ' + err.message);
+      }
+
       inv.felts.push(newFelt);
-
-      // 2. Delete the associated bill
       inv.bills = inv.bills.filter(b => b.orderId !== o.id);
-
-      // 3. Mark order as REVERSED (keep for audit trail)
       o.status = 'REVERSED';
-      o.reversedAt = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      o.reversedAt = reversedAt;
       o.returnLocation = locationText;
       o.returnFeltId = newFeltId;
 
-      // 4. Persist and re-render
-      api.createFelt(newFelt).catch(console.error);
-      api.deleteBillsByOrder(o.id).catch(console.error);
-      api.updateOrder(o.id, { status: 'REVERSED', reversed: true, reversedAt: o.reversedAt, returnLocation: locationText, returnFeltId: newFeltId }).catch(console.error);
       closeReversalModal();
       renderOrders();
       renderFelts();
@@ -5505,9 +5628,13 @@
         frame.src = base64;
         // If this is a quotation save, commit it to storage now (before user approval needed)
         if (pendingMeta && pendingMeta.isQuotation && pendingMeta.quotData && !pendingMeta.redownload) {
-          inv.quotations.push(pendingMeta.quotData);
-          api.createQuotation(pendingMeta.quotData).catch(console.error);
-          renderQuotations();
+          api.createQuotation(pendingMeta.quotData).then(() => {
+            inv.quotations.push(pendingMeta.quotData);
+            renderQuotations();
+          }).catch(err => {
+            console.error(err);
+            showApiError('Failed to save quotation: ' + err.message);
+          });
         }
         // Silently generate challan in background if requested
         if (pendingMeta && pendingMeta._wantsChallan && !isQuotation) {
@@ -5738,20 +5865,25 @@
           renderOrders();
           showTab('orders');
         };
-        document.getElementById('approvePrintBtn').onclick = () => {
+        document.getElementById('approvePrintBtn').onclick = async () => {
           // Approved: now commit the order and client to storage
           if (pendingMeta && pendingMeta.pending) {
             const { newClient } = pendingMeta;
-            if (newClient) {
-              if (newClient.type === 'Roll') inv.clients.rolls.push(newClient.data);
-              else inv.clients.felts.push(newClient.data);
-              api.createClient({ ...newClient.data, clientType: newClient.type === 'Roll' ? 'roll' : 'felt' }).catch(console.error);
+            try {
+              if (newClient) {
+                await api.createClient({ ...newClient.data, clientType: newClient.type === 'Roll' ? 'roll' : 'felt' });
+                if (newClient.type === 'Roll') inv.clients.rolls.push(newClient.data);
+                else inv.clients.felts.push(newClient.data);
+              }
+              order._billBase64 = window._previewBillBase64 || null;
+              order._challanBase64 = window._previewChallanBase64 || null;
+              await api.createOrder(order);
+              inv.orders.push(order);
+            } catch (err) {
+              showApiError('Failed to save order: ' + err.message);
+              alert('Failed to save order: ' + err.message);
+              return;
             }
-            // Store both PDF base64 on the order for later retrieval
-            order._billBase64 = window._previewBillBase64 || null;
-            order._challanBase64 = window._previewChallanBase64 || null;
-            inv.orders.push(order);
-            api.createOrder(order).catch(console.error);
           }
           renderPreviewFoot(true, order, window._billCompany, pendingMeta);
         };
