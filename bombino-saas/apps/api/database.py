@@ -29,11 +29,13 @@ def _build_async_db_config(raw_url: str) -> tuple[str, dict]:
 
 _db_url, _connect_args = _build_async_db_config(settings.DATABASE_URL)
 
-# Async engine for PostgreSQL
+# Async engine for PostgreSQL — reuse pooled connections across warm requests
 engine = create_async_engine(
     _db_url,
     echo=False,
-    pool_pre_ping=True,
+    pool_size=5,
+    max_overflow=10,
+    pool_recycle=300,
     connect_args=_connect_args,
 )
 

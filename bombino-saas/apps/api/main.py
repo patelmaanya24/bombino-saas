@@ -1,14 +1,17 @@
+import time
+import logging
 from pathlib import Path
 from fastapi import FastAPI, Request, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import text
 
 from config import settings
 from database import get_db
-from models import Roll, Felt, Order, Bill, Quotation, Client, Notification
 from routers import rolls, felts, cuts, orders, bills, clients, quotations, notifications
+
+logger = logging.getLogger("bombino.api")
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -24,6 +27,17 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def add_process_time_header(request: Request, call_next):
+    start = time.perf_counter()
+    response = await call_next(request)
+    elapsed_ms = (time.perf_counter() - start) * 1000.0
+    response.headers["X-Process-Time"] = f"{elapsed_ms:.2f}ms"
+    if request.url.path.startswith(settings.API_V1_STR):
+        logger.info("%s %s -> %s (%.2fms)", request.method, request.url.path, response.status_code, elapsed_ms)
+    return response
 
 
 # Exception handler for RFC 7807 Problem Details JSON
@@ -51,28 +65,146 @@ app.include_router(quotations.router,    prefix=f"{settings.API_V1_STR}/quotatio
 app.include_router(notifications.router, prefix=f"{settings.API_V1_STR}/notifications", tags=["notifications"])
 
 
+_STATE_SQL = text("""
+SELECT json_build_object(
+    'rolls', COALESCE((
+        SELECT json_agg(row_to_json(t)) FROM (
+            SELECT id, code, company, y, x, status, cuts,
+                   product_id AS "productId", lot_code AS "lotCode"
+            FROM rolls WHERE is_deleted = false ORDER BY created_at ASC
+        ) t
+    ), '[]'::json),
+    'felts', COALESCE((
+        SELECT json_agg(row_to_json(t)) FROM (
+            SELECT id, code, company, units,
+                   product_id AS "productId", lot_code AS "lotCode"
+            FROM felts WHERE is_deleted = false ORDER BY created_at ASC
+        ) t
+    ), '[]'::json),
+    'orders', COALESCE((
+        SELECT json_agg(row_to_json(t)) FROM (
+            SELECT id, type, company, customer, address, state, gstin, status, items,
+                   roll_id AS "rollId", felt_id AS "feltId", code, y, x, corner, units,
+                   rate_per_sqm AS "ratePerSqm", total_price AS "totalPrice",
+                   product_id AS "productId", date, reversed, extra_data
+            FROM orders ORDER BY created_at ASC
+        ) t
+    ), '[]'::json),
+    'bills', COALESCE((
+        SELECT json_agg(row_to_json(t)) FROM (
+            SELECT id, type, customer, address, code, y, x,
+                   rate_per_sqm AS "ratePerSqm", units, total_price AS "totalPrice",
+                   date, order_id AS "orderId"
+            FROM bills ORDER BY created_at ASC
+        ) t
+    ), '[]'::json),
+    'quotations', COALESCE((
+        SELECT json_agg(row_to_json(t)) FROM (
+            SELECT id, company, customer, address, state, gstin, items,
+                   total_price AS "totalPrice", date, extra_data
+            FROM quotations ORDER BY created_at ASC
+        ) t
+    ), '[]'::json),
+    'clients', COALESCE((
+        SELECT json_agg(row_to_json(t)) FROM (
+            SELECT id, client_type, name, address, state, gstin,
+                   rate_per_sqm AS "ratePerSqm", total_rate AS "totalRate",
+                   felt_code AS "feltCode", product_rates AS "productRates"
+            FROM clients WHERE is_deleted = false ORDER BY created_at ASC
+        ) t
+    ), '[]'::json),
+    'notifications', COALESCE((
+        SELECT json_agg(row_to_json(t)) FROM (
+            SELECT id, for_role AS "forRole", title, body, read, timestamp
+            FROM notifications ORDER BY created_at DESC
+        ) t
+    ), '[]'::json)
+)
+""")
+
+
+def _normalize_order_row(o: dict) -> dict:
+    extra = o.pop("extra_data", None) or {}
+    items = o.get("items") or []
+    first = items[0] if items else {}
+    code = o.get("code") or (", ".join(it.get("code", "") for it in items if it.get("code")) or None)
+    merged = dict(extra)
+    merged.update({
+        "id": o["id"],
+        "type": o["type"],
+        "company": o["company"],
+        "customer": o["customer"],
+        "address": o.get("address") or "",
+        "state": o.get("state") or "",
+        "gstin": o.get("gstin") or "",
+        "status": o["status"],
+        "items": items,
+        "rollId": o.get("rollId") or (first.get("itemId") if first.get("type") == "Roll" else None),
+        "feltId": o.get("feltId") or (first.get("itemId") if first.get("type") == "Felt" else None),
+        "code": code,
+        "y": o["y"] if o.get("y") is not None else first.get("y"),
+        "x": o["x"] if o.get("x") is not None else first.get("x"),
+        "corner": o.get("corner") or first.get("corner"),
+        "units": o["units"] if o.get("units") is not None else first.get("units"),
+        "ratePerSqm": o["ratePerSqm"] if o.get("ratePerSqm") is not None else first.get("ratePerSqm"),
+        "totalPrice": float(o.get("totalPrice") or 0),
+        "productId": o.get("productId"),
+        "date": o.get("date"),
+        "reversed": bool(o.get("reversed")),
+    })
+    return merged
+
+
+def _normalize_quotation_row(q: dict) -> dict:
+    extra = q.pop("extra_data", None) or {}
+    merged = dict(extra)
+    merged.update({
+        "id": q["id"],
+        "company": q["company"],
+        "customer": q["customer"],
+        "address": q.get("address") or "",
+        "state": q.get("state") or "",
+        "gstin": q.get("gstin") or "",
+        "items": q.get("items") or [],
+        "totalPrice": float(q.get("totalPrice") or 0),
+        "date": q.get("date"),
+    })
+    return merged
+
+
+def _normalize_client_row(c: dict) -> dict:
+    out = {
+        "id": c["id"],
+        "name": c["name"],
+        "address": c.get("address") or "",
+        "state": c.get("state") or "",
+        "gstin": c.get("gstin") or "",
+        "productRates": c.get("productRates") or [],
+    }
+    if c.get("ratePerSqm") is not None:
+        out["ratePerSqm"] = float(c["ratePerSqm"])
+    if c.get("totalRate") is not None:
+        out["totalRate"] = float(c["totalRate"])
+    if c.get("feltCode") is not None:
+        out["feltCode"] = c["feltCode"]
+    return out
+
+
 @app.get(f"{settings.API_V1_STR}/state", summary="Bootstrap full inventory state")
 async def get_full_state(db: AsyncSession = Depends(get_db)):
-    rolls_res = await db.execute(select(Roll).where(Roll.is_deleted == False).order_by(Roll.created_at.asc()))
-    felts_res = await db.execute(select(Felt).where(Felt.is_deleted == False).order_by(Felt.created_at.asc()))
-    orders_res = await db.execute(select(Order).order_by(Order.created_at.asc()))
-    bills_res = await db.execute(select(Bill).order_by(Bill.created_at.asc()))
-    quots_res = await db.execute(select(Quotation).order_by(Quotation.created_at.asc()))
-    clients_res = await db.execute(select(Client).where(Client.is_deleted == False).order_by(Client.created_at.asc()))
-    notifs_res = await db.execute(select(Notification).order_by(Notification.created_at.desc()))
-
-    all_clients = clients_res.scalars().all()
+    payload = (await db.execute(_STATE_SQL)).scalar_one()
+    raw_clients = payload.get("clients") or []
     return {
-        "rolls": [rolls._serialize_roll(r) for r in rolls_res.scalars().all()],
-        "felts": [felts._serialize_felt(f) for f in felts_res.scalars().all()],
-        "orders": [orders._serialize_order(o) for o in orders_res.scalars().all()],
-        "bills": [bills._serialize_bill(b) for b in bills_res.scalars().all()],
-        "quotations": [quotations._serialize_quotation(q) for q in quots_res.scalars().all()],
+        "rolls": payload.get("rolls") or [],
+        "felts": payload.get("felts") or [],
+        "orders": [_normalize_order_row(o) for o in (payload.get("orders") or [])],
+        "bills": payload.get("bills") or [],
+        "quotations": [_normalize_quotation_row(q) for q in (payload.get("quotations") or [])],
         "clients": {
-            "rolls": [clients._serialize_client(c) for c in all_clients if c.client_type == "roll"],
-            "felts": [clients._serialize_client(c) for c in all_clients if c.client_type == "felt"],
+            "rolls": [_normalize_client_row(c) for c in raw_clients if c.get("client_type") == "roll"],
+            "felts": [_normalize_client_row(c) for c in raw_clients if c.get("client_type") == "felt"],
         },
-        "notifications": [notifications._serialize_notification(n) for n in notifs_res.scalars().all()],
+        "notifications": payload.get("notifications") or [],
     }
 
 
