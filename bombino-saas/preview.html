@@ -973,13 +973,14 @@
     }
 
     .viz-canvas-area {
-      padding: 24px 28px;
+      position: relative;
+      padding: 20px 24px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
       align-items: center;
       overflow-y: auto;
-      max-height: 560px
+      max-height: 660px
     }
 
     .viz-lbl {
@@ -987,12 +988,54 @@
       font-size: 12px;
       color: #aaa;
       text-align: center;
-      letter-spacing: .1em
+      letter-spacing: .08em
     }
 
-    #vizCanvas {
+    .viz-legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      font-family: 'Courier Prime', monospace;
+      font-size: 10px;
+      color: #aaa;
+      margin-top: 2px;
+    }
+
+    .viz-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .viz-legend-swatch {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 1px;
+    }
+
+    #vizCanvas,
+    #oVizCanvas {
       display: block;
       cursor: crosshair
+    }
+
+    .viz-tooltip {
+      position: fixed;
+      z-index: 500;
+      pointer-events: none;
+      background: rgba(12, 12, 12, 0.96);
+      border: 1px solid #444;
+      padding: 8px 11px;
+      color: #fff;
+      font-family: 'Barlow', sans-serif;
+      font-size: 11.5px;
+      line-height: 1.5;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+      display: none;
+      min-width: 175px;
+      max-width: 260px;
     }
 
     .viz-ctrl {
@@ -1033,7 +1076,17 @@
       border-left: 3px solid var(--red);
       padding: 7px 10px;
       margin-bottom: 7px;
-      background: #1a1a1a
+      background: #1a1a1a;
+      transition: background .15s, border-color .15s;
+    }
+
+    .cut-rec.reversed {
+      border-left-color: #eab308;
+    }
+
+    .cut-rec:hover,
+    .cut-rec.highlighted {
+      background: #252525;
     }
 
     .cut-rec:last-child {
@@ -1044,13 +1097,18 @@
       font-family: 'Courier Prime', monospace;
       font-size: 13px;
       font-weight: 700;
-      color: var(--white)
+      color: var(--white);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
     }
 
     .cut-meta {
-      font-size: 11px;
-      color: var(--g500);
-      margin-top: 2px
+      font-size: 11.5px;
+      color: #c4c4c4;
+      margin-top: 3px;
+      line-height: 1.4;
     }
 
     .viz-hint {
@@ -2403,6 +2461,13 @@
             <div class="viz-canvas-area">
               <div class="viz-lbl" id="oVizLbl">Select a roll above</div>
               <canvas id="oVizCanvas"></canvas>
+              <div class="viz-lbl" id="oVizRemLbl" style="color:#4ade80; margin-top:2px;"></div>
+              <div class="viz-legend">
+                <span class="viz-legend-item"><span class="viz-legend-swatch" style="border:1.5px solid #ff4d4d;background:transparent"></span>Original</span>
+                <span class="viz-legend-item"><span class="viz-legend-swatch" style="border:1.5px solid #4ade80;background:transparent"></span>Remaining</span>
+                <span class="viz-legend-item"><span class="viz-legend-swatch" style="background:rgba(204,0,0,0.4);border:1px solid #cc0000"></span>Existing Cut</span>
+                <span class="viz-legend-item"><span class="viz-legend-swatch" style="background:rgba(255,165,0,0.3);border:1px dashed orange"></span>New Preview</span>
+              </div>
             </div>
             <div class="viz-ctrl">
               <div class="viz-ctrl-title">Cut Controls</div>
@@ -2471,7 +2536,13 @@
         <div class="viz-canvas-area">
           <div class="viz-lbl" id="vizLbl">-</div>
           <canvas id="vizCanvas"></canvas>
-          <div class="viz-lbl" id="vizRemLbl" style="color:#cc0000; margin-top:6px;"></div>
+          <div class="viz-lbl" id="vizRemLbl" style="color:#4ade80; margin-top:2px;"></div>
+          <div class="viz-legend">
+            <span class="viz-legend-item"><span class="viz-legend-swatch" style="border:1.5px solid #ff4d4d;background:transparent"></span>Original</span>
+            <span class="viz-legend-item"><span class="viz-legend-swatch" style="border:1.5px solid #4ade80;background:transparent"></span>Remaining</span>
+            <span class="viz-legend-item"><span class="viz-legend-swatch" style="background:rgba(204,0,0,0.4);border:1px solid #cc0000"></span>Existing Cut</span>
+            <span class="viz-legend-item"><span class="viz-legend-swatch" style="background:rgba(234,179,8,0.4);border:1px solid #b8860b"></span>Reversed</span>
+          </div>
         </div>
         <div class="viz-ctrl">
           <div class="viz-ctrl-title">Roll Info</div>
@@ -3344,7 +3415,7 @@
             }
           })()
         || 'Bombino';
-      generateBillPDF(order, company);
+      generateBillPDF(order, company, { approved: order.status !== 'PENDING' });
     }
 
     function _prepareInventoryAndBill(o) {
@@ -4087,6 +4158,7 @@
       document.getElementById('oInfoWrap').style.display = 'none';
       document.getElementById('oRateInfoWrap').style.display = 'none';
       oPreviewCut = null;
+      onOrderItemChange();
       renderPendingItems();
     }
 
@@ -4292,13 +4364,28 @@
       }
     }
 
-    function closeOrder() { document.getElementById('orderModal').classList.remove('open'); oPreviewCut = null; pendingOrderItems = []; }
+    function closeOrder() { _hideVizTooltip(); document.getElementById('orderModal').classList.remove('open'); oPreviewCut = null; pendingOrderItems = []; }
     document.getElementById('orderModal').addEventListener('click', e => { if (e.target === document.getElementById('orderModal')) closeOrder(); });
 
     function onOrderItemChange() {
       const id = document.getElementById('oItem').value;
       const iw = document.getElementById('oInfoWrap');
-      if (!id) { iw.style.display = 'none'; return; }
+      if (!id) {
+        iw.style.display = 'none';
+        const ol = document.getElementById('oVizLbl');
+        const orl = document.getElementById('oVizRemLbl');
+        const oet = document.getElementById('oExistTitle');
+        const oel = document.getElementById('oExistList');
+        const oc = document.getElementById('oVizCanvas');
+        if (ol) ol.textContent = 'Select a roll above';
+        if (orl) orl.textContent = '';
+        if (oet) oet.textContent = 'Existing Cuts (0)';
+        if (oel) oel.innerHTML = '<div style="font-size:11px;color:#555">No cuts yet</div>';
+        if (oc) { const c = oc.getContext('2d'); if (c) c.clearRect(0, 0, oc.width, oc.height); oc._cutHitboxes = []; oc._hoveredCutIdx = null; }
+        return;
+      }
+      const ocReset = document.getElementById('oVizCanvas');
+      if (ocReset) ocReset._hoveredCutIdx = null;
       // Restore client rate if one is selected (so it doesn't stay at 0 after adding prev item)
       const savedRate = _getSelectedClientRate();
       if (savedRate !== null) {
@@ -4341,16 +4428,25 @@
       if (!id || oType !== 'Roll') return;
       const roll = inv.rolls.find(r => r.id === id);
       if (!roll) return;
-      document.getElementById('oVizLbl').textContent = `PARENT: ${roll.y}m (Y) \u00d7 ${roll.x}m (X)`;
+      document.getElementById('oVizLbl').textContent = `ORIGINAL: ${_fmtVizDim(roll.y)}m (Y) \u00d7 ${_fmtVizDim(roll.x)}m (X)`;
+      _bindVizCanvasHover(canvas, oDrawViz, 'oExistList');
       drawRollCanvas(canvas, roll, oSelectedCorner, oPreviewCut, true);
+      const remEl = document.getElementById('oVizRemLbl');
+      if (remEl) {
+        const rem = getRemY(roll);
+        const pct = roll.y > 0 ? Math.round((rem / roll.y) * 100) : 0;
+        const largest = canvas._largestFree;
+        const blockTxt = largest && (Math.abs(largest.h - rem) > 0.05 || Math.abs(largest.w - roll.x) > 0.05)
+          ? `  |  MAX BLOCK: ${_fmtVizDim(largest.h)}m \u00d7 ${_fmtVizDim(largest.w)}m`
+          : '';
+        remEl.textContent = `REMAINING: ${rem.toFixed(2)}m \u00d7 ${_fmtVizDim(roll.x)}m (${pct}% unused)${blockTxt}`;
+      }
       renderOExistCuts(roll);
     }
     function renderOExistCuts(roll) {
       const cuts = roll.cuts || [];
       document.getElementById('oExistTitle').textContent = `Existing Cuts (${cuts.length})`;
-      const el = document.getElementById('oExistList');
-      if (!cuts.length) { el.innerHTML = '<div style="font-size:11px;color:#555">No cuts yet</div>'; return; }
-      el.innerHTML = cuts.map(c => `<div class="cut-rec"><div class="cut-dims">${c.y}\u00d7${c.x}m</div><div class="cut-meta">${c.customer || '&mdash;'} &middot; ${c.date}</div></div>`).join('');
+      document.getElementById('oExistList').innerHTML = _renderCutsListHTML(cuts, 'oVizCanvas', oDrawViz);
     }
 
     async function saveOrder() {
@@ -4431,15 +4527,17 @@
     function openViz(id) {
       vizRollId = id;
       previewCut = null;
+      const vc = document.getElementById('vizCanvas');
+      if (vc) vc._hoveredCutIdx = null;
       const roll = inv.rolls.find(r => r.id == id);
       if (!roll) return;
-      document.getElementById('vizSub').textContent = `${roll.code} | ${roll.y}\u00d7${roll.x} m`;
-      document.getElementById('vizLbl').textContent = `PARENT: ${roll.y}m (Y) \u00d7 ${roll.x}m (X)`;
+      document.getElementById('vizSub').textContent = `${roll.code} | ${_fmtVizDim(roll.y)}\u00d7${_fmtVizDim(roll.x)} m`;
+      document.getElementById('vizLbl').textContent = `ORIGINAL: ${_fmtVizDim(roll.y)}m (Y) \u00d7 ${_fmtVizDim(roll.x)}m (X)`;
       document.getElementById('vizModal').classList.add('open');
       renderVizCuts(roll);
       setTimeout(() => drawMainViz(), 80);
     }
-    function closeViz() { document.getElementById('vizModal').classList.remove('open'); vizRollId = null; previewCut = null; }
+    function closeViz() { _hideVizTooltip(); document.getElementById('vizModal').classList.remove('open'); vizRollId = null; previewCut = null; }
     document.getElementById('vizModal').addEventListener('click', e => { if (e.target === document.getElementById('vizModal')) closeViz(); });
 
     function drawMainViz() {
@@ -4447,41 +4545,302 @@
       if (!vizRollId) return;
       const roll = inv.rolls.find(r => r.id == vizRollId);
       if (!roll || !canvas) return;
+      _bindVizCanvasHover(canvas, drawMainViz, 'vizCutsList');
       drawRollCanvas(canvas, roll, null, null, false);
       const rem = getRemY(roll);
-      const pct = Math.round((rem / roll.y) * 100);
+      const pct = roll.y > 0 ? Math.round((rem / roll.y) * 100) : 0;
       const remEl = document.getElementById('vizRemLbl');
-      if (remEl) remEl.textContent = `REMAINING: ${rem.toFixed(2)}m \u00d7 ${roll.x}m  (${pct}% unused)`;
+      if (remEl) {
+        const largest = canvas._largestFree;
+        const blockTxt = largest && (Math.abs(largest.h - rem) > 0.05 || Math.abs(largest.w - roll.x) > 0.05)
+          ? `  |  MAX BLOCK: ${_fmtVizDim(largest.h)}m \u00d7 ${_fmtVizDim(largest.w)}m`
+          : '';
+        remEl.textContent = `REMAINING: ${rem.toFixed(2)}m \u00d7 ${_fmtVizDim(roll.x)}m (${pct}% unused)${blockTxt}`;
+      }
     }
     function renderVizCuts(roll) {
       const cuts = roll.cuts || [];
       document.getElementById('vizCutsTitle').textContent = `Existing Cuts (${cuts.length})`;
-      const el = document.getElementById('vizCutsList');
-      if (!cuts.length) { el.innerHTML = '<div style="font-size:11px;color:#555">No cuts yet</div>'; return; }
-      el.innerHTML = cuts.map(c => `<div class="cut-rec"><div class="cut-dims">${c.y}\u00d7${c.x}m</div><div class="cut-meta">${c.customer || '&mdash;'} &middot; ${c.date}</div></div>`).join('');
+      document.getElementById('vizCutsList').innerHTML = _renderCutsListHTML(cuts, 'vizCanvas', drawMainViz);
+    }
+
+    // ── ROLL VISUALIZER HELPERS ──
+    function _escHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    }
+    function _fmtVizDim(val) {
+      const num = Number(val);
+      if (!isFinite(num)) return '0';
+      return Number(num.toFixed(2)).toString();
+    }
+    function _fitCanvasText(ctx, text, maxW) {
+      const str = String(text || '');
+      if (!str || maxW <= 4) return '';
+      if (ctx.measureText(str).width <= maxW) return str;
+      let end = str.length;
+      while (end > 1 && ctx.measureText(str.slice(0, end) + '\u2026').width > maxW) end--;
+      return end <= 1 ? '\u2026' : str.slice(0, end) + '\u2026';
+    }
+    function _subtractEdgeIntervals(totalLen, blockedSpans) {
+      const eps = 1e-4;
+      const clean = blockedSpans
+        .map(([a, b]) => [Math.max(0, a), Math.min(totalLen, b)])
+        .filter(([a, b]) => b - a > eps)
+        .sort((x, y) => x[0] - y[0]);
+      const merged = [];
+      for (const span of clean) {
+        if (!merged.length || span[0] > merged[merged.length - 1][1] + eps) {
+          merged.push([...span]);
+        } else {
+          merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], span[1]);
+        }
+      }
+      const free = [];
+      let cur = 0;
+      for (const [s, e] of merged) {
+        if (s - cur > eps) free.push({ start: cur, end: s, len: s - cur });
+        cur = Math.max(cur, e);
+      }
+      if (totalLen - cur > eps) free.push({ start: cur, end: totalLen, len: totalLen - cur });
+      return free;
+    }
+    function _computeRollEdgeRemaining(totalY, totalX, placedExisting) {
+      const eps = 1e-3;
+      return {
+        leftFreeY: _subtractEdgeIntervals(totalY, placedExisting.filter(p => p.cx <= eps).map(p => [p.cy, p.cy + p.h])),
+        rightFreeY: _subtractEdgeIntervals(totalY, placedExisting.filter(p => p.cx + p.w >= totalX - eps).map(p => [p.cy, p.cy + p.h])),
+        topFreeX: _subtractEdgeIntervals(totalX, placedExisting.filter(p => p.cy <= eps).map(p => [p.cx, p.cx + p.w])),
+        bottomFreeX: _subtractEdgeIntervals(totalX, placedExisting.filter(p => p.cy + p.h >= totalY - eps).map(p => [p.cx, p.cx + p.w]))
+      };
+    }
+    function _drawVizBracket(ctx, opts) {
+      const { orientation, x1, y1, x2, y2, label, shortLabel, color, outDir } = opts;
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      if (orientation === 'h') {
+        ctx.moveTo(x1, y1 - 4); ctx.lineTo(x1, y1 + 4);
+        ctx.moveTo(x2, y2 - 4); ctx.lineTo(x2, y2 + 4);
+      } else {
+        ctx.moveTo(x1 - 4, y1); ctx.lineTo(x1 + 4, y1);
+        ctx.moveTo(x2 - 4, y2); ctx.lineTo(x2 + 4, y2);
+      }
+      ctx.stroke();
+
+      ctx.font = 'bold 10px Courier Prime, monospace';
+      const spanPx = orientation === 'h' ? Math.abs(x2 - x1) : Math.abs(y2 - y1);
+      const fullW = ctx.measureText(label).width;
+      const shortW = shortLabel ? ctx.measureText(shortLabel).width : fullW;
+      const chosen = spanPx >= fullW + 10 ? label : (shortLabel && spanPx >= shortW + 6 ? shortLabel : null);
+
+      if (orientation === 'h') {
+        const midX = (x1 + x2) / 2;
+        if (chosen) {
+          const w = ctx.measureText(chosen).width;
+          ctx.fillStyle = '#0a0a0a';
+          ctx.fillRect(midX - w / 2 - 4, y1 - 7, w + 8, 14);
+          ctx.fillStyle = color;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(chosen, midX, y1);
+        } else if (spanPx >= 6 && shortLabel) {
+          ctx.font = 'bold 9px Courier Prime, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(shortLabel, midX, y1 + (outDir < 0 ? -9 : 10));
+        }
+      } else {
+        const midY = (y1 + y2) / 2;
+        if (chosen) {
+          const w = ctx.measureText(chosen).width;
+          ctx.save();
+          ctx.translate(x1, midY);
+          ctx.rotate(-Math.PI / 2);
+          ctx.fillStyle = '#0a0a0a';
+          ctx.fillRect(-w / 2 - 4, -7, w + 8, 14);
+          ctx.fillStyle = color;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(chosen, 0, 0);
+          ctx.restore();
+        } else if (spanPx >= 6 && shortLabel) {
+          ctx.font = 'bold 9px Courier Prime, monospace';
+          ctx.textBaseline = 'middle';
+          ctx.textAlign = outDir < 0 ? 'right' : 'left';
+          ctx.fillText(shortLabel, x1 + (outDir < 0 ? -6 : 6), midY);
+        }
+      }
+      ctx.restore();
+    }
+    function _setVizHoverIdx(canvasId, idx, redrawFn) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      if (canvas._hoveredCutIdx === idx) return;
+      canvas._hoveredCutIdx = idx;
+      if (typeof redrawFn === 'function') redrawFn();
+    }
+    function _renderCutsListHTML(cuts, canvasId, redrawFn) {
+      if (!cuts.length) return '<div style="font-size:11px;color:#777">No cuts yet</div>';
+      const redrawName = redrawFn === drawMainViz ? 'drawMainViz' : 'oDrawViz';
+      return cuts.map((c, idx) => {
+        const revCls = c.reversed ? ' reversed' : '';
+        const revBadge = c.reversed
+          ? '<span style="font-size:9px;padding:1px 5px;background:rgba(234,179,8,0.18);color:#eab308;border:1px solid #b8860b;letter-spacing:.05em;">REVERSED</span>'
+          : '';
+        const cornerTag = c.corner ? ` &middot; ${_escHtml(c.corner)}` : '';
+        return `<div class="cut-rec${revCls}" data-cut-idx="${idx}" onmouseenter="_setVizHoverIdx('${canvasId}', ${idx}, ${redrawName})" onmouseleave="_setVizHoverIdx('${canvasId}', null, ${redrawName})">
+          <div class="cut-dims"><span style="color:#888;font-size:11px;">#${idx + 1}</span><span>${_fmtVizDim(c.y)} &times; ${_fmtVizDim(c.x)} m</span>${revBadge}</div>
+          <div class="cut-meta"><strong style="color:#e5e5e5;font-weight:600;">${_escHtml(c.customer || '\u2014')}</strong> &middot; ${_escHtml(c.date || '\u2014')}${cornerTag}</div>
+        </div>`;
+      }).join('');
+    }
+    function _getVizTooltip() {
+      let tip = document.getElementById('vizHoverTooltip');
+      if (!tip) {
+        tip = document.createElement('div');
+        tip.id = 'vizHoverTooltip';
+        tip.className = 'viz-tooltip';
+        document.body.appendChild(tip);
+      }
+      return tip;
+    }
+    function _hideVizTooltip() {
+      const tip = document.getElementById('vizHoverTooltip');
+      if (tip) tip.style.display = 'none';
+    }
+    function _bindVizCanvasHover(canvas, redrawFn, listElId) {
+      if (!canvas || canvas._hoverBound) return;
+      canvas._hoverBound = true;
+      canvas.addEventListener('mousemove', e => {
+        const hitboxes = canvas._cutHitboxes || [];
+        const rect = canvas.getBoundingClientRect();
+        const logW = canvas._logicalW || rect.width;
+        const logH = canvas._logicalH || rect.height;
+        const mx = (e.clientX - rect.left) * (logW / rect.width);
+        const my = (e.clientY - rect.top) * (logH / rect.height);
+        let hit = null;
+        for (let i = hitboxes.length - 1; i >= 0; i--) {
+          const b = hitboxes[i];
+          if (mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h) { hit = b; break; }
+        }
+        const newIdx = hit ? hit.idx : null;
+        if (canvas._hoveredCutIdx !== newIdx) {
+          canvas._hoveredCutIdx = newIdx;
+          redrawFn();
+          const listEl = document.getElementById(listElId);
+          if (listEl) {
+            listEl.querySelectorAll('.cut-rec').forEach(el => {
+              el.classList.toggle('highlighted', Number(el.dataset.cutIdx) === newIdx);
+            });
+          }
+        }
+        const tip = _getVizTooltip();
+        if (hit) {
+          const revHtml = hit.isReversed ? ' <span style="color:#eab308;font-weight:700;">[REVERSED]</span>' : '';
+          tip.innerHTML = `
+            <div style="font-family:'Courier Prime',monospace;font-weight:700;color:#fff;margin-bottom:3px;">Cut #${hit.idx + 1} &middot; ${_fmtVizDim(hit.dimsY)}m &times; ${_fmtVizDim(hit.dimsX)}m${revHtml}</div>
+            <div style="color:#d4d4d4;">Customer: <strong style="color:#fff;">${_escHtml(hit.cut.customer || '\u2014')}</strong></div>
+            <div style="color:#d4d4d4;">Date: <strong style="color:#fff;">${_escHtml(hit.cut.date || '\u2014')}</strong></div>
+            ${hit.cut.corner ? `<div style="color:#9ca3af;font-size:10.5px;">Corner: ${_escHtml(hit.cut.corner)}</div>` : ''}
+          `;
+          tip.style.display = 'block';
+          const pad = 14;
+          const tw = tip.offsetWidth || 190;
+          const th = tip.offsetHeight || 80;
+          const left = Math.min(window.innerWidth - tw - 10, e.clientX + pad);
+          const top = Math.min(window.innerHeight - th - 10, e.clientY + pad);
+          tip.style.left = Math.max(8, left) + 'px';
+          tip.style.top = Math.max(8, top) + 'px';
+        } else {
+          tip.style.display = 'none';
+        }
+      });
+      canvas.addEventListener('mouseleave', () => {
+        _hideVizTooltip();
+        if (canvas._hoveredCutIdx !== null && canvas._hoveredCutIdx !== undefined) {
+          canvas._hoveredCutIdx = null;
+          redrawFn();
+          const listEl = document.getElementById(listElId);
+          if (listEl) listEl.querySelectorAll('.cut-rec.highlighted').forEach(el => el.classList.remove('highlighted'));
+        }
+      });
     }
 
     // ── SHARED CANVAS DRAW ──
     function drawRollCanvas(canvas, roll, corner, preview, isOrderViz) {
-      const PAD_L = 52, PAD_T = 28, PAD_R = 24, PAD_B = 40;
+      const PAD_L = 96, PAD_T = 56, PAD_R = 82, PAD_B = 70;
       const totalY = roll.y, totalX = roll.x;
-      const rW = 220, rH = 460;
+      const rW = 280, rH = 400;
       const W = rW + PAD_L + PAD_R, H = rH + PAD_T + PAD_B;
-      canvas.width = W; canvas.height = H;
-      canvas.style.maxWidth = '100%'; canvas.style.display = 'block';
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      canvas.style.width = W + 'px';
+      canvas.style.height = H + 'px';
+      canvas.style.maxWidth = '100%';
+      canvas.style.display = 'block';
+      canvas._logicalW = W;
+      canvas._logicalH = H;
       const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
+
       const rX = PAD_L, rY = PAD_T;
-      ctx.fillStyle = '#ffffff'; ctx.fillRect(rX, rY, rW, rH);
-      ctx.strokeStyle = 'rgba(0,0,0,0.07)'; ctx.lineWidth = 0.5;
-      for (let i = 1; i < totalY; i++) { const gy = rY + (i / totalY) * rH; ctx.beginPath(); ctx.moveTo(rX, gy); ctx.lineTo(rX + rW, gy); ctx.stroke(); }
-      for (let i = 1; i < 4; i++) { const gx = rX + (i / 4) * rW; ctx.beginPath(); ctx.moveTo(gx, rY); ctx.lineTo(gx, rY + rH); ctx.stroke(); }
-      const allCuts = [...(roll.cuts || [])];
-      const pCount = allCuts.length;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(rX, rY, rW, rH);
+      ctx.strokeStyle = 'rgba(0,0,0,0.07)';
+      ctx.lineWidth = 0.5;
+      for (let i = 1; i < totalY; i++) {
+        const gy = rY + (i / totalY) * rH;
+        ctx.beginPath(); ctx.moveTo(rX, gy); ctx.lineTo(rX + rW, gy); ctx.stroke();
+      }
+      for (let i = 1; i < 4; i++) {
+        const gx = rX + (i / 4) * rW;
+        ctx.beginPath(); ctx.moveTo(gx, rY); ctx.lineTo(gx, rY + rH); ctx.stroke();
+      }
+
+      const existingCuts = roll.cuts || [];
+      const pCount = existingCuts.length;
+      const existingPacking = packRollCuts(totalY, totalX, existingCuts);
+      const placedExisting = existingPacking.placed.filter(p => p.fits);
+      const freeSorted = [...existingPacking.freeRects].sort((a, b) => (b.w * b.h) - (a.w * a.h));
+      const largestFree = freeSorted[0] || null;
+      canvas._largestFree = largestFree;
+
+      const allCuts = [...existingCuts];
       if (preview) allCuts.push(preview);
+      const packing = preview ? packRollCuts(totalY, totalX, allCuts) : existingPacking;
 
-      const packing = packRollCuts(totalY, totalX, allCuts);
+      // Subtle remaining area label inside the largest free rectangle (when clear of preview)
+      if (largestFree && largestFree.w > 0.01 && largestFree.h > 0.01) {
+        const fx = rX + (largestFree.x / totalX) * rW;
+        const fy = rY + (largestFree.y / totalY) * rH;
+        const fw = (largestFree.w / totalX) * rW;
+        const fh = (largestFree.h / totalY) * rH;
+        if (fw >= 70 && fh >= 32) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(21, 128, 61, 0.35)';
+          ctx.lineWidth = 1;
+          ctx.setLineDash([4, 3]);
+          ctx.strokeRect(fx + 2, fy + 2, fw - 4, fh - 4);
+          ctx.setLineDash([]);
+          ctx.fillStyle = 'rgba(21, 128, 61, 0.72)';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = 'bold 9px Courier Prime, monospace';
+          ctx.fillText('REMAINING', fx + fw / 2, fy + fh / 2 - 6);
+          ctx.font = 'bold 10px Courier Prime, monospace';
+          ctx.fillText(`${_fmtVizDim(largestFree.h)}m \u00d7 ${_fmtVizDim(largestFree.w)}m`, fx + fw / 2, fy + fh / 2 + 7);
+          ctx.restore();
+        }
+      }
 
+      const hitboxes = [];
       packing.placed.forEach((p, idx) => {
         if (!p.fits) return;
         const cy = rY + (p.cy / totalY) * rH;
@@ -4490,61 +4849,265 @@
         const cw = (p.w / totalX) * rW;
 
         if (idx < pCount) {
-          const cut = (roll.cuts || [])[idx];
-          const isReversed = cut && cut.reversed;
-          if (isReversed) {
-            // Yellow highlight for reversed cuts
-            ctx.fillStyle = 'rgba(184,134,11,0.18)'; ctx.fillRect(cx, cy, cw, ch);
-            ctx.strokeStyle = '#b8860b'; ctx.lineWidth = 1.5; ctx.strokeRect(cx, cy, cw, ch);
-            if (ch > 14 && cw > 24) {
-              ctx.fillStyle = '#b8860b'; ctx.font = 'bold 9px Courier Prime,monospace';
-              ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-              ctx.fillText(`${p.w}m\u00d7${p.h}m REVERSED`, cx + cw / 2, cy + ch / 2);
-            }
-          } else {
-            ctx.fillStyle = 'rgba(204,0,0,0.15)'; ctx.fillRect(cx, cy, cw, ch);
-            ctx.strokeStyle = '#cc0000'; ctx.lineWidth = 1.5; ctx.strokeRect(cx, cy, cw, ch);
-            if (ch > 14 && cw > 24) { ctx.fillStyle = '#cc0000'; ctx.font = 'bold 9px Courier Prime,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`${p.w}m\u00d7${p.h}m`, cx + cw / 2, cy + ch / 2); }
+          const cut = existingCuts[idx] || {};
+          const isReversed = !!cut.reversed;
+          const isHovered = canvas._hoveredCutIdx === idx;
+          const fill = isReversed
+            ? (isHovered ? 'rgba(217,119,6,0.30)' : 'rgba(234,179,8,0.20)')
+            : (isHovered ? 'rgba(204,0,0,0.28)' : 'rgba(204,0,0,0.15)');
+          const stroke = isReversed ? '#b8860b' : '#cc0000';
+          const primaryText = isReversed ? '#854d0e' : '#990000';
+          const secondaryText = isReversed ? '#3f2e05' : '#1f2937';
+
+          ctx.fillStyle = fill;
+          ctx.fillRect(cx, cy, cw, ch);
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = isHovered ? 2.5 : 1.5;
+          ctx.strokeRect(cx, cy, cw, ch);
+
+          hitboxes.push({ x: cx, y: cy, w: cw, h: ch, idx, cut, dimsY: p.h, dimsX: p.w, isReversed });
+
+          const custText = cut.customer ? String(cut.customer).trim() : '\u2014';
+          const dateText = cut.date ? String(cut.date).trim() : '';
+          const dimCore = `${_fmtVizDim(p.h)}\u00d7${_fmtVizDim(p.w)}m`;
+          const dimLabel = cw >= 74 ? `#${idx + 1} \u00b7 ${dimCore}` : dimCore;
+
+          let lines = [];
+          if (ch >= 56 && isReversed && cw >= 40) {
+            lines = [
+              { text: dimLabel, bold: true, size: 10, color: primaryText },
+              { text: custText, bold: true, size: 9.5, color: secondaryText },
+              ...(dateText ? [{ text: dateText, bold: false, size: 9, color: secondaryText }] : []),
+              { text: 'REVERSED', bold: true, size: 8.5, color: primaryText }
+            ];
+          } else if (ch >= 42 && cw >= 40) {
+            lines = [
+              { text: isReversed ? `${dimLabel} REV` : dimLabel, bold: true, size: 10, color: primaryText },
+              { text: custText, bold: true, size: 9.5, color: secondaryText },
+              ...(dateText ? [{ text: dateText, bold: false, size: 9, color: secondaryText }] : [])
+            ];
+          } else if (ch >= 26 && cw >= 36) {
+            const sub = dateText ? `${custText} \u00b7 ${dateText}` : custText;
+            lines = [
+              { text: isReversed ? `${dimLabel} REV` : dimLabel, bold: true, size: 9.5, color: primaryText },
+              { text: sub, bold: false, size: 8.5, color: secondaryText }
+            ];
+          } else if (ch >= 13 && cw >= 24) {
+            const oneLine = cw >= 140 && custText !== '\u2014'
+              ? `${dimLabel} \u00b7 ${custText}${dateText ? ' \u00b7 ' + dateText : ''}`
+              : (isReversed && cw >= 95 ? `${dimLabel} REV` : dimLabel);
+            lines = [{ text: oneLine, bold: true, size: 9, color: primaryText }];
+          }
+
+          if (lines.length) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(cx + 2, cy + 2, Math.max(0, cw - 4), Math.max(0, ch - 4));
+            ctx.clip();
+            const lineH = lines.length >= 4 ? 11.5 : 12.5;
+            const startY = (cy + ch / 2) - ((lines.length - 1) * lineH) / 2;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            lines.forEach((ln, li) => {
+              ctx.font = `${ln.bold ? 'bold ' : ''}${ln.size}px Courier Prime, monospace`;
+              ctx.fillStyle = ln.color;
+              const fitted = _fitCanvasText(ctx, ln.text, cw - 8);
+              if (fitted) ctx.fillText(fitted, cx + cw / 2, startY + li * lineH);
+            });
+            ctx.restore();
           }
         } else {
-          ctx.fillStyle = 'rgba(255,165,0,0.2)'; ctx.fillRect(cx, cy, cw, ch);
-          ctx.strokeStyle = 'orange'; ctx.lineWidth = 2; ctx.setLineDash([5, 3]); ctx.strokeRect(cx, cy, cw, ch); ctx.setLineDash([]);
-          if (ch > 14 && cw > 24) { ctx.fillStyle = 'darkorange'; ctx.font = 'bold 9px Courier Prime,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`${p.w}m\u00d7${p.h}m`, cx + cw / 2, cy + ch / 2); }
+          ctx.fillStyle = 'rgba(255,165,0,0.22)';
+          ctx.fillRect(cx, cy, cw, ch);
+          ctx.strokeStyle = 'orange';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 3]);
+          ctx.strokeRect(cx, cy, cw, ch);
+          ctx.setLineDash([]);
+          if (ch >= 14 && cw >= 26) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(cx + 2, cy + 2, Math.max(0, cw - 4), Math.max(0, ch - 4));
+            ctx.clip();
+            ctx.fillStyle = '#b45309';
+            ctx.font = 'bold 9.5px Courier Prime, monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const pLabel = `${_fmtVizDim(p.h)}\u00d7${_fmtVizDim(p.w)}m`;
+            if (ch >= 26 && cw >= 52) {
+              ctx.fillText(pLabel, cx + cw / 2, cy + ch / 2 - 6);
+              ctx.font = 'bold 8.5px Courier Prime, monospace';
+              ctx.fillText('(NEW CUT)', cx + cw / 2, cy + ch / 2 + 6);
+            } else {
+              ctx.fillText(pLabel, cx + cw / 2, cy + ch / 2);
+            }
+            ctx.restore();
+          }
         }
       });
-      ctx.strokeStyle = '#cc0000'; ctx.lineWidth = 2; ctx.setLineDash([]); ctx.strokeRect(rX, rY, rW, rH);
-      ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(rX, rY - 12); ctx.lineTo(rX + rW, rY - 12); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(rX, rY - 17); ctx.lineTo(rX, rY - 7); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(rX + rW, rY - 17); ctx.lineTo(rX + rW, rY - 7); ctx.stroke();
-      ctx.fillStyle = '#cc0000'; ctx.font = 'bold 10px Courier Prime,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(`${totalX} m`, rX + rW / 2, rY - 12);
-      ctx.beginPath(); ctx.moveTo(rX - 14, rY); ctx.lineTo(rX - 14, rY + rH); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(rX - 19, rY); ctx.lineTo(rX - 9, rY); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(rX - 19, rY + rH); ctx.lineTo(rX - 9, rY + rH); ctx.stroke();
-      ctx.save(); ctx.translate(rX - 32, rY + rH / 2); ctx.rotate(-Math.PI / 2);
-      ctx.fillStyle = '#cc0000'; ctx.font = 'bold 10px Courier Prime,monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(`${totalY} m`, 0, 0); ctx.restore();
+      canvas._cutHitboxes = hitboxes;
+
+      // Roll outer border
+      ctx.strokeStyle = '#cc0000';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([]);
+      ctx.strokeRect(rX, rY, rW, rH);
+
+      // Compute exact free (remaining) spans along each of the 4 sides
+      const edges = _computeRollEdgeRemaining(totalY, totalX, placedExisting);
+
+      // TOP: Original X (outer red) + Remaining X (inner green)
+      _drawVizBracket(ctx, {
+        orientation: 'h',
+        x1: rX, y1: rY - 38, x2: rX + rW, y2: rY - 38,
+        label: `Orig: ${_fmtVizDim(totalX)}m`,
+        shortLabel: `${_fmtVizDim(totalX)}m`,
+        color: '#ff4d4d',
+        outDir: -1
+      });
+      if (edges.topFreeX.length) {
+        edges.topFreeX.forEach(seg => {
+          _drawVizBracket(ctx, {
+            orientation: 'h',
+            x1: rX + (seg.start / totalX) * rW, y1: rY - 16,
+            x2: rX + (seg.end / totalX) * rW, y2: rY - 16,
+            label: `Rem: ${_fmtVizDim(seg.len)}m`,
+            shortLabel: `${_fmtVizDim(seg.len)}m`,
+            color: '#4ade80',
+            outDir: -1
+          });
+        });
+      } else {
+        ctx.fillStyle = '#888';
+        ctx.font = '9px Courier Prime, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Rem: 0m (top edge cut)', rX + rW / 2, rY - 16);
+      }
+
+      // BOTTOM: X ticks + Remaining X (green) + Original X (outer red)
+      for (let i = 0; i <= 4; i++) {
+        const tx = rX + (i / 4) * rW, val = Number(((i / 4) * totalX).toFixed(2));
+        ctx.fillStyle = 'rgba(255,255,255,0.68)';
+        ctx.font = '8px Courier Prime, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(val + 'm', tx, rY + rH + 14);
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+        ctx.lineWidth = 0.6;
+        ctx.beginPath(); ctx.moveTo(tx, rY + rH); ctx.lineTo(tx, rY + rH + 4); ctx.stroke();
+      }
+      if (edges.bottomFreeX.length) {
+        edges.bottomFreeX.forEach(seg => {
+          _drawVizBracket(ctx, {
+            orientation: 'h',
+            x1: rX + (seg.start / totalX) * rW, y1: rY + rH + 34,
+            x2: rX + (seg.end / totalX) * rW, y2: rY + rH + 34,
+            label: `Rem: ${_fmtVizDim(seg.len)}m`,
+            shortLabel: `${_fmtVizDim(seg.len)}m`,
+            color: '#4ade80',
+            outDir: 1
+          });
+        });
+      } else {
+        ctx.fillStyle = largestFree ? '#4ade80' : '#f87171';
+        ctx.font = '9px Courier Prime, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(
+          largestFree ? `Max free: ${_fmtVizDim(largestFree.h)}m \u00d7 ${_fmtVizDim(largestFree.w)}m` : 'Rem: 0m (fully used)',
+          rX + rW / 2, rY + rH + 34
+        );
+      }
+      _drawVizBracket(ctx, {
+        orientation: 'h',
+        x1: rX, y1: rY + rH + 54, x2: rX + rW, y2: rY + rH + 54,
+        label: `Orig: ${_fmtVizDim(totalX)}m`,
+        shortLabel: `${_fmtVizDim(totalX)}m`,
+        color: '#ff4d4d',
+        outDir: 1
+      });
+
+      // LEFT: Y ticks + Remaining Y on left edge (inner green) + Original Y (outer red)
       const tickStep = totalY > 50 ? 10 : totalY > 20 ? 5 : 1;
       for (let i = 0; i <= totalY; i += tickStep) {
         const ty = rY + (i / totalY) * rH;
-        ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.font = '8px Courier Prime,monospace'; ctx.textAlign = 'right';
-        ctx.fillText(i + 'm', rX - 16, ty + 3);
-        ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 0.5;
+        ctx.fillStyle = 'rgba(255,255,255,0.68)';
+        ctx.font = '8px Courier Prime, monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(i + 'm', rX - 7, ty);
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+        ctx.lineWidth = 0.6;
         ctx.beginPath(); ctx.moveTo(rX - 4, ty); ctx.lineTo(rX, ty); ctx.stroke();
       }
-      for (let i = 0; i <= 4; i++) {
-        const tx = rX + (i / 4) * rW, val = Number(((i / 4) * totalX).toFixed(2));
-        ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.font = '8px Courier Prime,monospace'; ctx.textAlign = 'center';
-        ctx.fillText(val + 'm', tx, rY + rH + 14);
-        ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 0.5;
-        ctx.beginPath(); ctx.moveTo(tx, rY + rH); ctx.lineTo(tx, rY + rH + 4); ctx.stroke();
+      if (edges.leftFreeY.length) {
+        edges.leftFreeY.forEach(seg => {
+          _drawVizBracket(ctx, {
+            orientation: 'v',
+            x1: rX - 48, y1: rY + (seg.start / totalY) * rH,
+            x2: rX - 48, y2: rY + (seg.end / totalY) * rH,
+            label: `Rem: ${_fmtVizDim(seg.len)}m`,
+            shortLabel: `${_fmtVizDim(seg.len)}m`,
+            color: '#4ade80',
+            outDir: -1
+          });
+        });
       }
-      const dotX = corner && corner.includes('R') ? rX + rW : rX;
-      const dotY2 = corner && corner.includes('B') ? rY + rH : rY;
-      ctx.fillStyle = '#cc0000'; ctx.beginPath(); ctx.arc(dotX, dotY2, 7, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = 'white'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('\u2702', dotX, dotY2);
+      _drawVizBracket(ctx, {
+        orientation: 'v',
+        x1: rX - 76, y1: rY, x2: rX - 76, y2: rY + rH,
+        label: `Orig: ${_fmtVizDim(totalY)}m`,
+        shortLabel: `${_fmtVizDim(totalY)}m`,
+        color: '#ff4d4d',
+        outDir: -1
+      });
+
+      // RIGHT: Remaining Y on right edge (inner green) + Original Y (outer red)
+      if (edges.rightFreeY.length) {
+        edges.rightFreeY.forEach(seg => {
+          _drawVizBracket(ctx, {
+            orientation: 'v',
+            x1: rX + rW + 22, y1: rY + (seg.start / totalY) * rH,
+            x2: rX + rW + 22, y2: rY + (seg.end / totalY) * rH,
+            label: `Rem: ${_fmtVizDim(seg.len)}m`,
+            shortLabel: `${_fmtVizDim(seg.len)}m`,
+            color: '#4ade80',
+            outDir: 1
+          });
+        });
+      } else {
+        ctx.save();
+        ctx.translate(rX + rW + 22, rY + rH / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillStyle = '#888';
+        ctx.font = '9px Courier Prime, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Rem: 0m', 0, 0);
+        ctx.restore();
+      }
+      _drawVizBracket(ctx, {
+        orientation: 'v',
+        x1: rX + rW + 56, y1: rY, x2: rX + rW + 56, y2: rY + rH,
+        label: `Orig: ${_fmtVizDim(totalY)}m`,
+        shortLabel: `${_fmtVizDim(totalY)}m`,
+        color: '#ff4d4d',
+        outDir: 1
+      });
+
+      // Corner scissor indicator when selecting cut corner in Order Modal
+      if (corner) {
+        const dotX = corner.includes('R') ? rX + rW : rX;
+        const dotY2 = corner.includes('B') ? rY + rH : rY;
+        ctx.fillStyle = '#cc0000';
+        ctx.beginPath(); ctx.arc(dotX, dotY2, 7.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'white';
+        ctx.font = 'bold 9px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('\u2702', dotX, dotY2);
+      }
     }
 
     // ── QUOTATIONS ──
@@ -5784,11 +6347,30 @@
           document.body.appendChild(pm);
         }
         pm.classList.add('open');
-        // Store bill base64 for toggle
+        const isPendingOrder = !!(pendingMeta && pendingMeta.pending);
+        const isAlreadyApproved = !isQuotation && !isPendingOrder && (
+          (pendingMeta && pendingMeta.approved) ||
+          (order && ['APPROVED', 'FULFILLED', 'REVERSED'].includes(order.status))
+        );
+        window._billIsApprovedView = isAlreadyApproved;
+        window._billOrder = order;
+        window._billCompany = company;
+        window._billPendingMeta = pendingMeta;
         window._previewBillBase64 = base64;
-        window._previewChallanBase64 = null;
+        window._previewChallanBase64 = (!isQuotation && order && order._challanBase64) ? order._challanBase64 : null;
+        window._previewExpectsChallan = !!(pendingMeta && pendingMeta._wantsChallan && !isQuotation);
         window._previewCurrentView = 'invoice';
-        renderPreviewFoot(false, order, company, pendingMeta);
+
+        const titleEl = document.getElementById('previewTitle');
+        const subEl = document.getElementById('previewSub');
+        if (titleEl) titleEl.textContent = isQuotation ? 'Quotation Preview' : '\u{1F4C4} Tax Invoice';
+        if (subEl) {
+          subEl.textContent = isQuotation
+            ? 'Review quotation before downloading'
+            : (isAlreadyApproved ? `Tax Invoice \u2014 ${order.id}` : 'Review bill before finalizing');
+        }
+
+        renderPreviewFoot(isAlreadyApproved, order, company, pendingMeta);
         // Set iframe src to base64 data URI (works on file:// pages unlike blob: URLs)
         const frame = document.getElementById('previewFrame');
         frame.src = base64;
@@ -5803,7 +6385,7 @@
           });
         }
         // Silently generate challan in background if requested
-        if (pendingMeta && pendingMeta._wantsChallan && !isQuotation) {
+        if (window._previewExpectsChallan) {
           setTimeout(() => generateChallanSilent(order, company), 300);
         }
       }).catch(function(err) {
@@ -5866,12 +6448,16 @@
       const toggleBar = document.getElementById('previewToggleBar');
       if (view === 'challan' && window._previewChallanBase64) {
         frame.src = window._previewChallanBase64;
-        if (titleEl) titleEl.textContent = '📋 Delivery Challan';
+        if (titleEl) titleEl.textContent = '\u{1F4CB} Delivery Challan';
         if (subEl) subEl.textContent = 'Challan preview';
       } else {
         frame.src = window._previewBillBase64 || '';
-        if (titleEl) titleEl.textContent = '📄 Invoice Preview';
-        if (subEl) subEl.textContent = 'Review bill before finalizing';
+        if (titleEl) titleEl.textContent = '\u{1F4C4} Tax Invoice';
+        if (subEl) {
+          subEl.textContent = window._billIsApprovedView
+            ? `Tax Invoice \u2014 ${(window._billOrder && window._billOrder.id) || ''}`
+            : 'Review bill before finalizing';
+        }
       }
       // Update toggle button states
       if (toggleBar) {
@@ -5887,15 +6473,17 @@
       if (!bar) return;
       const hasChallan = !!window._previewChallanBase64;
       if (!hasChallan) {
-        bar.innerHTML = '<span style="font-size:11px;color:var(--g500)">Generating challan...</span>';
+        bar.innerHTML = window._previewExpectsChallan
+          ? '<span style="font-size:11px;color:var(--g500)">Generating challan...</span>'
+          : '';
         return;
       }
       const cur = window._previewCurrentView || 'invoice';
       bar.innerHTML = `
         <button data-view="invoice" onclick="switchPreviewView('invoice')" style="padding:5px 14px;border-radius:4px;border:1px solid #ccc;font-size:11px;font-weight:700;cursor:pointer;
-          background:${cur==='invoice'?'#1a1a1a':'#fff'};color:${cur==='invoice'?'#fff':'#333'}">📄 Invoice</button>
+          background:${cur==='invoice'?'#1a1a1a':'#fff'};color:${cur==='invoice'?'#fff':'#333'}">\u{1F4C4} Tax Invoice</button>
         <button data-view="challan" onclick="switchPreviewView('challan')" style="padding:5px 14px;border-radius:4px;border:1px solid #ccc;font-size:11px;font-weight:700;cursor:pointer;
-          background:${cur==='challan'?'#1a1a1a':'#fff'};color:${cur==='challan'?'#fff':'#333'}">📋 Challan</button>
+          background:${cur==='challan'?'#1a1a1a':'#fff'};color:${cur==='challan'?'#fff':'#333'}">\u{1F4CB} Challan</button>
       `;
     }
 
@@ -5962,6 +6550,34 @@
       } catch(err) { console.error('generateChallanSilent:', err); }
     }
 
+    function _setupConsigneeBar(order) {
+      const _cgnName = ((window._billConsigneeName !== undefined ? window._billConsigneeName : order.customer) || '').replace(/"/g, '&quot;');
+      const _cgnAddr = ((window._billConsigneeAddr !== undefined ? window._billConsigneeAddr : order.address) || '').trim().replace(/"/g, '&quot;');
+      const _cgnState = ((window._billConsigneeState !== undefined ? window._billConsigneeState : order.state) || '').replace(/"/g, '&quot;');
+      const _cgnGstin = ((window._billConsigneeGstin !== undefined ? window._billConsigneeGstin : order.gstin) || '').replace(/"/g, '&quot;');
+      const cBar = document.getElementById('consigneeBar');
+      if (!cBar) return;
+      cBar.style.display = 'none';
+      cBar.innerHTML = `
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+          <button id="toggleConsigneeBtn" onclick="toggleConsigneeEdit()" style="font-size:11px; background:none; border:1px solid var(--g400); border-radius:4px; padding:4px 12px; cursor:pointer; color:var(--g600);">&#9998; Edit Consignee (Ship-to)</button>
+        </div>
+        <div id="consigneeEditForm" style="margin-top:8px;">
+          <div style="font-size:11px; font-weight:700; color:var(--g700); margin-bottom:6px; text-transform:uppercase; letter-spacing:0.5px;">Consignee / Ship-to Details</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:6px;">
+            <div><label style="font-size:10px;color:var(--g600);display:block;margin-bottom:2px;">Name</label><input id="cgnName" class="finp" style="width:100%;font-size:12px;" placeholder="Same as Billed To" value="${_cgnName}"></div>
+            <div><label style="font-size:10px;color:var(--g600);display:block;margin-bottom:2px;">Address</label><input id="cgnAddr" class="finp" style="width:100%;font-size:12px;" placeholder="Same as Billed To" value="${_cgnAddr}"></div>
+            <div><label style="font-size:10px;color:var(--g600);display:block;margin-bottom:2px;">State</label><input id="cgnState" class="finp" style="width:100%;font-size:12px;" placeholder="Same as Billed To" value="${_cgnState}"></div>
+            <div><label style="font-size:10px;color:var(--g600);display:block;margin-bottom:2px;">GSTIN No.</label><input id="cgnGstin" class="finp" style="width:100%;font-size:12px;" placeholder="Same as Billed To" value="${_cgnGstin}"></div>
+          </div>
+          <div style="margin-top:8px; display:flex; gap:6px;">
+            <button onclick="applyConsigneeAndRegen()" style="background:var(--g900); color:#fff; border:none; padding:5px 14px; border-radius:4px; font-size:12px; cursor:pointer;">&#8635; Update &amp; Regenerate</button>
+            <button onclick="resetConsignee()" style="background:none; border:1px solid var(--g400); padding:5px 10px; border-radius:4px; font-size:12px; cursor:pointer; color:var(--g600);">Reset to Same</button>
+          </div>
+        </div>
+      `;
+    }
+
     function renderPreviewFoot(approved, order, company, pendingMeta) {
       const foot = document.getElementById('previewFoot');
       const isQuotation = pendingMeta && pendingMeta.isQuotation;
@@ -5987,33 +6603,7 @@
           };
           return;
         }
-        const _cgnName = (order.customer || '').replace(/"/g, '&quot;');
-        const _cgnAddr = (order.address || '').trim().replace(/"/g, '&quot;');
-        const _cgnState = (order.state || '').replace(/"/g, '&quot;');
-        const _cgnGstin = (order.gstin || '').replace(/"/g, '&quot;');
-        // Put the consignee edit panel in the dedicated bar above the iframe
-        const cBar = document.getElementById('consigneeBar');
-        if (cBar) {
-          cBar.style.display = 'none'; // hidden until toggled
-          cBar.innerHTML = `
-            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-              <button id="toggleConsigneeBtn" onclick="toggleConsigneeEdit()" style="font-size:11px; background:none; border:1px solid var(--g400); border-radius:4px; padding:4px 12px; cursor:pointer; color:var(--g600);">&#9998; Edit Consignee (Ship-to)</button>
-            </div>
-            <div id="consigneeEditForm" style="margin-top:8px;">
-              <div style="font-size:11px; font-weight:700; color:var(--g700); margin-bottom:6px; text-transform:uppercase; letter-spacing:0.5px;">Consignee / Ship-to Details</div>
-              <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:6px;">
-                <div><label style="font-size:10px;color:var(--g600);display:block;margin-bottom:2px;">Name</label><input id="cgnName" class="finp" style="width:100%;font-size:12px;" placeholder="Same as Billed To" value="${_cgnName}"></div>
-                <div><label style="font-size:10px;color:var(--g600);display:block;margin-bottom:2px;">Address</label><input id="cgnAddr" class="finp" style="width:100%;font-size:12px;" placeholder="Same as Billed To" value="${_cgnAddr}"></div>
-                <div><label style="font-size:10px;color:var(--g600);display:block;margin-bottom:2px;">State</label><input id="cgnState" class="finp" style="width:100%;font-size:12px;" placeholder="Same as Billed To" value="${_cgnState}"></div>
-                <div><label style="font-size:10px;color:var(--g600);display:block;margin-bottom:2px;">GSTIN No.</label><input id="cgnGstin" class="finp" style="width:100%;font-size:12px;" placeholder="Same as Billed To" value="${_cgnGstin}"></div>
-              </div>
-              <div style="margin-top:8px; display:flex; gap:6px;">
-                <button onclick="applyConsigneeAndRegen()" style="background:var(--g900); color:#fff; border:none; padding:5px 14px; border-radius:4px; font-size:12px; cursor:pointer;">&#8635; Update &amp; Regenerate</button>
-                <button onclick="resetConsignee()" style="background:none; border:1px solid var(--g400); padding:5px 10px; border-radius:4px; font-size:12px; cursor:pointer; color:var(--g600);">Reset to Same</button>
-              </div>
-            </div>
-          `;
-        }
+        _setupConsigneeBar(order);
         // Show toggle bar for invoice/challan
         renderPreviewToggle();
         foot.innerHTML = `
@@ -6088,17 +6678,22 @@
           renderPreviewFoot(true, order, window._billCompany, pendingMeta);
         };
       } else {
+        _setupConsigneeBar(order);
+        window._billOrder = order;
+        window._billCompany = company;
+        window._billPendingMeta = pendingMeta || { approved: true };
         // Show toggle bar for invoice/challan
         renderPreviewToggle();
         foot.innerHTML = `
-          <div style="flex:1;color:var(--green);font-weight:bold;display:flex;align-items:center;">Approved! &#10003;</div>
+          <div style="flex:1;color:var(--green);font-weight:bold;display:flex;align-items:center;">Approved &#10003;</div>
           <button class="btn-cancel" onclick="closePreviewModal()">Close</button>
+          <button class="btn-confirm" onclick="toggleConsigneeBarFromFoot()">&#9998; Consignee</button>
           <button class="btn-confirm" id="downloadPdfBtn">Download PDF</button>
-          <button class="btn-confirm" id="printPdfBtn" style="margin-left:8px;">Print</button>
+          <button class="btn-confirm" id="printPdfBtn" style="margin-left:4px;">Print</button>
         `;
         document.getElementById('downloadPdfBtn').onclick = () => {
           const curView = window._previewCurrentView || 'invoice';
-          const src = curView === 'challan' ? window._previewChallanBase64 : window._billBlobUrl;
+          const src = curView === 'challan' ? window._previewChallanBase64 : (window._billBlobUrl || window._previewBillBase64);
           if (!src) return alert('PDF not available');
           const a = document.createElement('a');
           a.href = src;
@@ -6107,13 +6702,14 @@
         };
         document.getElementById('printPdfBtn').onclick = () => {
           const curView = window._previewCurrentView || 'invoice';
-          const src = curView === 'challan' ? window._previewChallanBase64 : (window._billPdfBase64 || window._billBlobUrl);
+          const src = curView === 'challan' ? window._previewChallanBase64 : (window._billPdfBase64 || window._billBlobUrl || window._previewBillBase64);
           const w = window.open('', '_blank');
           if (w) { w.document.write('<iframe src="' + src + '" style="width:100%;height:100%;border:none;"></iframe>'); w.document.close(); setTimeout(() => w.print(), 500); }
         };
-        // Refresh orders list in background now that order is committed
-        renderOrders();
-        showTab('orders');
+        if (pendingMeta && pendingMeta.pending) {
+          renderOrders();
+          showTab('orders');
+        }
       }
     }
 
@@ -6121,26 +6717,31 @@
       const order = inv.orders.find(x => x.id === oid);
       if (!order) return alert('Order not found');
       let company = order.company || order.billingCompany || 'Bombino';
+      const isApproved = order.status !== 'PENDING';
       // If we have a stored challan, show it directly
       if (order._challanBase64) {
+        window._billIsApprovedView = isApproved;
         window._previewChallanBase64 = order._challanBase64;
         window._previewBillBase64 = order._billBase64 || null;
+        window._previewExpectsChallan = false;
         window._previewCurrentView = 'challan';
         let pm = document.getElementById('previewModal');
         if (pm) {
           pm.classList.add('open');
           document.getElementById('previewFrame').src = order._challanBase64;
           const titleEl = document.getElementById('previewTitle');
-          if (titleEl) titleEl.textContent = '📋 Delivery Challan';
+          const subEl = document.getElementById('previewSub');
+          if (titleEl) titleEl.textContent = '\u{1F4CB} Delivery Challan';
+          if (subEl) subEl.textContent = `Delivery Challan \u2014 ${order.id}`;
           renderPreviewToggle();
-          renderPreviewFoot(true, order, company, null);
+          renderPreviewFoot(isApproved, order, company, { approved: isApproved });
         }
         return;
       }
       // Generate fresh
       window._previewChallanBase64 = null;
       window._previewBillBase64 = null;
-      generateBillPDF(order, company, { _wantsChallan: true });
+      generateBillPDF(order, company, { approved: isApproved, _wantsChallan: true });
     }
   </script>
 
