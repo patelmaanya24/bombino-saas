@@ -6460,13 +6460,14 @@
 
     async function generateBillPDF(order, company, pendingMeta) {
       try {
-      // Reset any previous consignee / doc-field overrides so each fresh bill starts clean
+      // Hydrate consignee / doc-field overrides from saved order (or reset for fresh bill)
       if (!pendingMeta || !pendingMeta._keepConsignee) {
-        window._billConsigneeName = undefined;
-        window._billConsigneeAddr = undefined;
-        window._billConsigneeState = undefined;
-        window._billConsigneeGstin = undefined;
-        window._billConsigneeCode = undefined;
+        const cgn = (order && order.consignee && Object.keys(order.consignee).length) ? order.consignee : null;
+        window._billConsigneeName  = cgn && cgn.name !== undefined ? cgn.name : undefined;
+        window._billConsigneeAddr  = cgn && cgn.addr !== undefined ? cgn.addr : undefined;
+        window._billConsigneeState = cgn && cgn.state !== undefined ? cgn.state : undefined;
+        window._billConsigneeGstin = cgn && cgn.gstin !== undefined ? cgn.gstin : undefined;
+        window._billConsigneeCode  = cgn && cgn.code !== undefined ? cgn.code : undefined;
       }
       if (!pendingMeta || !pendingMeta._keepDocFields) {
         window._docFieldOverrides = (order && order.docFields && Object.keys(order.docFields).length)
@@ -7358,6 +7359,19 @@
       toggleConsigneeEdit();
     }
 
+    function _persistConsignee(consignee) {
+      const meta = window._billPendingMeta || {};
+      const order = window._billOrder;
+      if (!order) return;
+      order.consignee = consignee ? { ...consignee } : {};
+      if (!(meta && meta.pending) && order.id && inv.orders.some(o => o.id === order.id)) {
+        api.updateOrder(order.id, { consignee: order.consignee }).catch(err => {
+          console.error('Failed to save consignee:', err);
+          showApiError('Failed to save consignee: ' + err.message);
+        });
+      }
+    }
+
     function applyConsigneeAndRegen() {
       window._billConsigneeName  = document.getElementById('cgnName').value.trim();
       window._billConsigneeAddr  = document.getElementById('cgnAddr').value.trim();
@@ -7366,6 +7380,13 @@
       // Derive state code from GSTIN if provided
       window._billConsigneeCode  = window._billConsigneeGstin && window._billConsigneeGstin.length >= 2
         ? window._billConsigneeGstin.substring(0, 2) : '00';
+      _persistConsignee({
+        name: window._billConsigneeName,
+        addr: window._billConsigneeAddr,
+        state: window._billConsigneeState,
+        gstin: window._billConsigneeGstin,
+        code: window._billConsigneeCode
+      });
       // Regenerate with the overridden consignee (keep overrides across this one regeneration)
       generateBillPDF(window._billOrder, window._billCompany, { ...window._billPendingMeta, _keepConsignee: true, _keepDocFields: true });
     }
@@ -7376,6 +7397,7 @@
       window._billConsigneeState = undefined;
       window._billConsigneeGstin = undefined;
       window._billConsigneeCode = undefined;
+      _persistConsignee(null);
       generateBillPDF(window._billOrder, window._billCompany, { ...window._billPendingMeta, _keepDocFields: true });
     }
 
