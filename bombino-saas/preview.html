@@ -3463,6 +3463,7 @@
       deleteBill: (id) => _apiFetch(`/bills/${encodeURIComponent(id)}`, { method: 'DELETE' }),
       deleteBillsByOrder: (orderId) => _apiFetch(`/bills/by-order/${encodeURIComponent(orderId)}`, { method: 'DELETE' }),
       createQuotation: (data) => _apiFetch('/quotations/', { method: 'POST', body: JSON.stringify(data) }),
+      updateQuotation: (id, data) => _apiFetch(`/quotations/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }),
       deleteQuotation: (id) => _apiFetch(`/quotations/${encodeURIComponent(id)}`, { method: 'DELETE' }),
       createNotification: (data) => _apiFetch('/notifications/', { method: 'POST', body: JSON.stringify(data) }),
       markNotificationsRead: (forRole) => _apiFetch('/notifications/mark-read', { method: 'PATCH', body: JSON.stringify({ forRole }) }),
@@ -6468,7 +6469,9 @@
         window._billConsigneeCode = undefined;
       }
       if (!pendingMeta || !pendingMeta._keepDocFields) {
-        window._docFieldOverrides = undefined;
+        window._docFieldOverrides = (order && order.docFields && Object.keys(order.docFields).length)
+          ? { ...order.docFields }
+          : undefined;
       }
 
       const isBombino = (company || '').toLowerCase().includes('bombino');
@@ -7298,6 +7301,26 @@
       `;
     }
 
+    function _persistDocFields(overrides) {
+      const meta = window._billPendingMeta || {};
+      const order = window._billOrder;
+      const isQuotation = !!(meta && meta.isQuotation);
+      if (!order) return;
+      order.docFields = overrides ? { ...overrides } : {};
+      if (meta.quotData) meta.quotData.docFields = order.docFields;
+      if (isQuotation && order.id) {
+        api.updateQuotation(order.id, { docFields: order.docFields }).catch(err => {
+          console.error('Failed to save quotation fields:', err);
+          showApiError('Failed to save quotation fields: ' + err.message);
+        });
+      } else if (!(meta && meta.pending) && order.id && inv.orders.some(o => o.id === order.id)) {
+        api.updateOrder(order.id, { docFields: order.docFields }).catch(err => {
+          console.error('Failed to save invoice fields:', err);
+          showApiError('Failed to save invoice fields: ' + err.message);
+        });
+      }
+    }
+
     function applyDocFieldsAndRegen(e) {
       if (e) e.preventDefault();
       const meta = window._billPendingMeta || {};
@@ -7309,6 +7332,7 @@
         if (el) overrides[f.key] = el.value.trim();
       });
       window._docFieldOverrides = overrides;
+      _persistDocFields(overrides);
       generateBillPDF(window._billOrder, window._billCompany, {
         ...meta,
         _keepConsignee: true,
@@ -7321,6 +7345,7 @@
       const meta = window._billPendingMeta || {};
       const isQuotation = !!(meta && meta.isQuotation);
       window._docFieldOverrides = undefined;
+      _persistDocFields(null);
       generateBillPDF(window._billOrder, window._billCompany, {
         ...meta,
         _keepConsignee: true,

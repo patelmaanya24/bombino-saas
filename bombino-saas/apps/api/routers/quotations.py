@@ -55,6 +55,40 @@ async def create_quotation(request: Request, db: AsyncSession = Depends(get_db))
     return _serialize_quotation(q)
 
 
+@router.patch("/{quotation_id}", summary="Update a quotation")
+async def update_quotation(quotation_id: str, request: Request, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(Quotation).where(Quotation.id == quotation_id))
+    q = result.scalar_one_or_none()
+    if not q:
+        raise HTTPException(status_code=404, detail="Quotation not found")
+
+    payload = await request.json()
+    if "customer" in payload:
+        q.customer = payload["customer"]
+    if "address" in payload:
+        q.address = payload["address"]
+    if "state" in payload:
+        q.state = payload["state"]
+    if "gstin" in payload:
+        q.gstin = payload["gstin"]
+    if "items" in payload:
+        q.items = payload["items"]
+    if "totalPrice" in payload:
+        q.total_price = float(payload["totalPrice"])
+    if "date" in payload:
+        q.date = payload["date"]
+
+    extra = dict(q.extra_data or {})
+    for k, v in payload.items():
+        if k not in _CORE_KEYS:
+            extra[k] = v
+    q.extra_data = extra
+
+    await db.commit()
+    await db.refresh(q)
+    return _serialize_quotation(q)
+
+
 @router.delete("/{quotation_id}", summary="Delete a quotation")
 async def delete_quotation(quotation_id: str, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(Quotation).where(Quotation.id == quotation_id))
