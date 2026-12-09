@@ -6459,13 +6459,16 @@
 
     async function generateBillPDF(order, company, pendingMeta) {
       try {
-      // Reset any previous consignee override so each bill starts clean
+      // Reset any previous consignee / doc-field overrides so each fresh bill starts clean
       if (!pendingMeta || !pendingMeta._keepConsignee) {
         window._billConsigneeName = undefined;
         window._billConsigneeAddr = undefined;
         window._billConsigneeState = undefined;
         window._billConsigneeGstin = undefined;
         window._billConsigneeCode = undefined;
+      }
+      if (!pendingMeta || !pendingMeta._keepDocFields) {
+        window._docFieldOverrides = undefined;
       }
 
       const isBombino = (company || '').toLowerCase().includes('bombino');
@@ -6647,6 +6650,23 @@
           `;
 
       const kindAttn = mobileLine ? `MO: ${mobileLine}` : order.customer.split(' ')[0].toUpperCase();
+      const df = window._docFieldOverrides || {};
+      const qVal = {
+        q_quotNo: df.q_quotNo !== undefined ? df.q_quotNo : qoutNo,
+        q_quotDate: df.q_quotDate !== undefined ? df.q_quotDate : today,
+        q_refNo: df.q_refNo !== undefined ? df.q_refNo : 'VERBAL',
+        q_refDate: df.q_refDate !== undefined ? df.q_refDate : today,
+        q_kindAttn: df.q_kindAttn !== undefined ? df.q_kindAttn : kindAttn,
+        q_paymentTerms: df.q_paymentTerms !== undefined ? df.q_paymentTerms : 'Advance'
+      };
+      window._docFieldDefaults = {
+        q_quotNo: qoutNo,
+        q_quotDate: today,
+        q_refNo: 'VERBAL',
+        q_refDate: today,
+        q_kindAttn: kindAttn,
+        q_paymentTerms: 'Advance'
+      };
 
       tpl = `
       <div class="inv-box" style="padding-top:${topMm}mm; padding-bottom:${bottomMm}mm; padding-left:8mm; padding-right:8mm;">
@@ -6664,20 +6684,20 @@
           </div>
           <div class="inv-meta-right" style="display: flex; flex-direction: column; height: 100%;">
             <div class="inv-mr-row" style="display: flex; border-bottom: 1px solid #000; flex: 1; padding: 4px;">
-              <div style="flex: 1.2; border-right: 1px solid #000; padding-right: 4px; display: flex; justify-content: space-between;"><b>Quot. No</b> <span>${qoutNo}</span></div>
-              <div style="flex: 1; padding-left: 8px; display: flex; justify-content: space-between;"><b>Date</b> <span>${today}</span></div>
+              <div style="flex: 1.2; border-right: 1px solid #000; padding-right: 4px; display: flex; justify-content: space-between;"><b>Quot. No</b> <span>${_escHtml(qVal.q_quotNo)}</span></div>
+              <div style="flex: 1; padding-left: 8px; display: flex; justify-content: space-between;"><b>Date</b> <span>${_escHtml(qVal.q_quotDate)}</span></div>
             </div>
             <div class="inv-mr-row" style="display: flex; border-bottom: 1px solid #000; flex: 1; padding: 4px;">
-              <div style="flex: 1.2; border-right: 1px solid #000; padding-right: 4px; display: flex; justify-content: space-between;"><b>Ref.No</b> <span>VERBAL</span></div>
-              <div style="flex: 1; padding-left: 8px; display: flex; justify-content: space-between;"><b>Date</b> <span>${today}</span></div>
+              <div style="flex: 1.2; border-right: 1px solid #000; padding-right: 4px; display: flex; justify-content: space-between;"><b>Ref.No</b> <span>${_escHtml(qVal.q_refNo)}</span></div>
+              <div style="flex: 1; padding-left: 8px; display: flex; justify-content: space-between;"><b>Date</b> <span>${_escHtml(qVal.q_refDate)}</span></div>
             </div>
             <div class="inv-mr-row" style="border-bottom: 1px solid #000; padding: 4px; flex: 1; display: flex; justify-content: space-between;">
               <b>Kind Attn</b>
-              <span style="font-weight: bold;">${kindAttn}</span>
+              <span style="font-weight: bold;">${_escHtml(qVal.q_kindAttn)}</span>
             </div>
             <div class="inv-mr-row" style="padding: 4px; flex: 1; display: flex; justify-content: space-between;">
               <b>Payment Terms</b>
-              <span style="font-weight: bold;">Advance</span>
+              <span style="font-weight: bold;">${_escHtml(qVal.q_paymentTerms)}</span>
             </div>
           </div>
         </div>
@@ -6803,6 +6823,43 @@
       `;
       } else {
       // ── BILL / TAX INVOICE TEMPLATE ──
+      const df = window._docFieldOverrides || {};
+      const defaultInvState = order.state ? order.state.toUpperCase() : '';
+      window._docFieldDefaults = {
+        i_reverseCharge: 'No',
+        i_invoiceNo: qoutNo,
+        i_invoiceDate: today,
+        i_challanNo: '',
+        i_challanDate: '',
+        i_poNo: '',
+        i_poDate: '',
+        i_state: defaultInvState,
+        i_stateCode: stateCode,
+        i_transport: '',
+        i_lrNo: '',
+        i_lrDate: '',
+        i_vNo: '',
+        i_dateOfSupply: '',
+        i_placeOfSupply: ''
+      };
+      const iVal = {
+        i_reverseCharge: df.i_reverseCharge !== undefined ? df.i_reverseCharge : 'No',
+        i_invoiceNo: df.i_invoiceNo !== undefined ? df.i_invoiceNo : qoutNo,
+        i_invoiceDate: df.i_invoiceDate !== undefined ? df.i_invoiceDate : today,
+        i_challanNo: df.i_challanNo !== undefined ? df.i_challanNo : '',
+        i_challanDate: df.i_challanDate !== undefined ? df.i_challanDate : '',
+        i_poNo: df.i_poNo !== undefined ? df.i_poNo : '',
+        i_poDate: df.i_poDate !== undefined ? df.i_poDate : '',
+        i_state: df.i_state !== undefined ? df.i_state : defaultInvState,
+        i_stateCode: df.i_stateCode !== undefined ? df.i_stateCode : stateCode,
+        i_transport: df.i_transport !== undefined ? df.i_transport : '',
+        i_lrNo: df.i_lrNo !== undefined ? df.i_lrNo : '',
+        i_lrDate: df.i_lrDate !== undefined ? df.i_lrDate : '',
+        i_vNo: df.i_vNo !== undefined ? df.i_vNo : '',
+        i_dateOfSupply: df.i_dateOfSupply !== undefined ? df.i_dateOfSupply : '',
+        i_placeOfSupply: df.i_placeOfSupply !== undefined ? df.i_placeOfSupply : ''
+      };
+
       tpl = `
       <div class="inv-box" style="padding-top:${topMm}mm; padding-bottom:${bottomMm}mm; padding-left:8mm; padding-right:8mm;">
         ${headerHtml}
@@ -6818,31 +6875,37 @@
           <div style="padding: 5px 6px; border-right: 1px solid #000;">
             <table style="width:100%; border-collapse:collapse; line-height:1.6;">
               <colgroup><col style="width:auto"><col style="width:auto"><col style="width:60px"><col style="width:auto"></colgroup>
-              <tr><td colspan="4"><b>Reverse Charge</b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <b>No</b></td></tr>
+              <tr><td><b>Reverse Charge</b></td><td colspan="3">&nbsp;&nbsp;<b>${_escHtml(iVal.i_reverseCharge)}</b></td></tr>
               <tr>
-                <td><b>Invoice No</b></td><td>&nbsp;&nbsp;${qoutNo}</td>
-                <td style="text-align:right;"><b>Date</b></td><td>&nbsp;&nbsp;${today}</td>
+                <td><b>Invoice No</b></td><td>&nbsp;&nbsp;${_escHtml(iVal.i_invoiceNo)}</td>
+                <td style="text-align:right;"><b>Date</b></td><td>&nbsp;&nbsp;${_escHtml(iVal.i_invoiceDate)}</td>
               </tr>
               <tr>
-                <td><b>Challan No</b></td><td></td>
-                <td style="text-align:right;"><b>Date</b></td><td></td>
+                <td><b>Challan No</b></td><td>&nbsp;&nbsp;${_escHtml(iVal.i_challanNo)}</td>
+                <td style="text-align:right;"><b>Date</b></td><td>&nbsp;&nbsp;${_escHtml(iVal.i_challanDate)}</td>
               </tr>
               <tr>
-                <td><b>Your P.O. No</b></td><td></td>
-                <td style="text-align:right;"><b>Date</b></td><td></td>
+                <td><b>Your P.O. No</b></td><td>&nbsp;&nbsp;${_escHtml(iVal.i_poNo)}</td>
+                <td style="text-align:right;"><b>Date</b></td><td>&nbsp;&nbsp;${_escHtml(iVal.i_poDate)}</td>
               </tr>
               <tr>
-                <td><b>State</b></td><td>&nbsp;&nbsp;${order.state ? order.state.toUpperCase() : ''}</td>
-                <td style="text-align:right;"><b>Code</b></td><td>&nbsp;&nbsp;${stateCode}</td>
+                <td><b>State</b></td><td>&nbsp;&nbsp;${_escHtml(iVal.i_state)}</td>
+                <td style="text-align:right;"><b>Code</b></td><td>&nbsp;&nbsp;${_escHtml(iVal.i_stateCode)}</td>
               </tr>
             </table>
           </div>
-          <div style="padding: 5px 6px; line-height: 1.55;">
-            <div><b>Transport</b></div>
-            <div style="display: flex; justify-content: space-between;"><span><b>L.R. No</b></span> <span><b>Date</b></span></div>
-            <div><b>V. No</b></div>
-            <div><b>Date of Supply</b></div>
-            <div><b>Place of Supply</b></div>
+          <div style="padding: 5px 6px;">
+            <table style="width:100%; border-collapse:collapse; line-height:1.6;">
+              <colgroup><col style="width:105px"><col style="width:auto"><col style="width:45px"><col style="width:auto"></colgroup>
+              <tr><td><b>Transport</b></td><td colspan="3">${_escHtml(iVal.i_transport)}</td></tr>
+              <tr>
+                <td><b>L.R. No</b></td><td>${_escHtml(iVal.i_lrNo)}</td>
+                <td style="text-align:right;"><b>Date</b></td><td>&nbsp;&nbsp;${_escHtml(iVal.i_lrDate)}</td>
+              </tr>
+              <tr><td><b>V. No</b></td><td colspan="3">${_escHtml(iVal.i_vNo)}</td></tr>
+              <tr><td><b>Date of Supply</b></td><td colspan="3">${_escHtml(iVal.i_dateOfSupply)}</td></tr>
+              <tr><td><b>Place of Supply</b></td><td colspan="3">${_escHtml(iVal.i_placeOfSupply)}</td></tr>
+            </table>
           </div>
         </div>
 
@@ -7087,6 +7150,7 @@
                 <button class="modal-x" onclick="closePreviewModal()">&times;</button>
               </div>
               <div id="consigneeBar" style="display:none; padding:10px 20px; background:var(--g100); border-bottom:1px solid var(--g300); flex-shrink:0;"></div>
+              <div id="docFieldsBar" style="display:none; padding:10px 20px; background:var(--g100); border-bottom:1px solid var(--g300); flex-shrink:0; max-height:42vh; overflow-y:auto;"></div>
               <div class="modal-body" style="flex:1;padding:0;overflow:hidden;">
                 <iframe id="previewFrame" style="width:100%;height:100%;border:none;"></iframe>
               </div>
@@ -7157,10 +7221,112 @@
 
     function toggleConsigneeEdit() {
       const bar = document.getElementById('consigneeBar');
+      const dBar = document.getElementById('docFieldsBar');
+      if (dBar) dBar.style.display = 'none';
       if (bar) {
         const open = bar.style.display !== 'none';
         bar.style.display = open ? 'none' : 'block';
       }
+    }
+
+    function toggleDocFieldsEdit() {
+      const bar = document.getElementById('docFieldsBar');
+      const cBar = document.getElementById('consigneeBar');
+      if (cBar) cBar.style.display = 'none';
+      if (bar) {
+        const open = bar.style.display !== 'none';
+        bar.style.display = open ? 'none' : 'block';
+      }
+    }
+
+    function _docFieldSpec(isQuotation) {
+      if (isQuotation) {
+        return [
+          { key: 'q_quotNo', label: 'Quot. No', code: true },
+          { key: 'q_quotDate', label: 'Quot. Date', code: true },
+          { key: 'q_refNo', label: 'Ref.No', code: true },
+          { key: 'q_refDate', label: 'Ref. Date', code: true },
+          { key: 'q_kindAttn', label: 'Kind Attn', code: false },
+          { key: 'q_paymentTerms', label: 'Payment Terms', code: false }
+        ];
+      }
+      return [
+        { key: 'i_reverseCharge', label: 'Reverse Charge', code: false },
+        { key: 'i_invoiceNo', label: 'Invoice No', code: true },
+        { key: 'i_invoiceDate', label: 'Invoice Date', code: true },
+        { key: 'i_challanNo', label: 'Challan No', code: true },
+        { key: 'i_challanDate', label: 'Challan Date', code: true },
+        { key: 'i_poNo', label: 'Your P.O. No', code: true },
+        { key: 'i_poDate', label: 'P.O. Date', code: true },
+        { key: 'i_state', label: 'State', code: false },
+        { key: 'i_stateCode', label: 'State Code', code: true },
+        { key: 'i_transport', label: 'Transport', code: false },
+        { key: 'i_lrNo', label: 'L.R. No', code: true },
+        { key: 'i_lrDate', label: 'L.R. Date', code: true },
+        { key: 'i_vNo', label: 'V. No', code: true },
+        { key: 'i_dateOfSupply', label: 'Date of Supply', code: true },
+        { key: 'i_placeOfSupply', label: 'Place of Supply', code: false }
+      ];
+    }
+
+    function _setupDocFieldsBar(isQuotation) {
+      const bar = document.getElementById('docFieldsBar');
+      if (!bar) return;
+      bar.style.display = 'none';
+      const specs = _docFieldSpec(isQuotation);
+      const df = window._docFieldOverrides || {};
+      const defs = window._docFieldDefaults || {};
+      const inputsHtml = specs.map(f => {
+        const val = df[f.key] !== undefined ? df[f.key] : (defs[f.key] !== undefined ? defs[f.key] : '');
+        const safeVal = String(val).replace(/"/g, '&quot;');
+        const codeAttrs = f.code ? 'autocorrect="off" autocapitalize="none" spellcheck="false"' : '';
+        return `<div><label for="df_${f.key}" style="font-size:10px;color:var(--g600);display:block;margin-bottom:2px;">${f.label}</label><input id="df_${f.key}" name="${f.key}" class="finp" style="width:100%;font-size:12px;" value="${safeVal}" ${codeAttrs}></div>`;
+      }).join('');
+      const cols = isQuotation ? 'repeat(3, 1fr)' : 'repeat(5, 1fr)';
+      const title = isQuotation ? 'Quotation Header Fields' : 'Tax Invoice Header & Transport Fields';
+      bar.innerHTML = `
+        <form id="docFieldsForm" onsubmit="applyDocFieldsAndRegen(event)">
+          <div style="font-size:11px; font-weight:700; color:var(--g700); margin-bottom:6px; text-transform:uppercase; letter-spacing:0.5px;">${title}</div>
+          <div style="display:grid; grid-template-columns:${cols}; gap:6px;">
+            ${inputsHtml}
+          </div>
+          <div style="margin-top:8px; display:flex; gap:6px;">
+            <button type="submit" style="background:var(--g900); color:#fff; border:none; padding:5px 14px; border-radius:4px; font-size:12px; cursor:pointer;">&#8635; Update &amp; Regenerate</button>
+            <button type="button" onclick="resetDocFields()" style="background:none; border:1px solid var(--g400); padding:5px 10px; border-radius:4px; font-size:12px; cursor:pointer; color:var(--g600);">Reset Defaults</button>
+          </div>
+        </form>
+      `;
+    }
+
+    function applyDocFieldsAndRegen(e) {
+      if (e) e.preventDefault();
+      const meta = window._billPendingMeta || {};
+      const isQuotation = !!(meta && meta.isQuotation);
+      const specs = _docFieldSpec(isQuotation);
+      const overrides = {};
+      specs.forEach(f => {
+        const el = document.getElementById('df_' + f.key);
+        if (el) overrides[f.key] = el.value.trim();
+      });
+      window._docFieldOverrides = overrides;
+      generateBillPDF(window._billOrder, window._billCompany, {
+        ...meta,
+        _keepConsignee: true,
+        _keepDocFields: true,
+        redownload: isQuotation ? true : meta.redownload
+      });
+    }
+
+    function resetDocFields() {
+      const meta = window._billPendingMeta || {};
+      const isQuotation = !!(meta && meta.isQuotation);
+      window._docFieldOverrides = undefined;
+      generateBillPDF(window._billOrder, window._billCompany, {
+        ...meta,
+        _keepConsignee: true,
+        _keepDocFields: false,
+        redownload: isQuotation ? true : meta.redownload
+      });
     }
 
     function toggleConsigneeBarFromFoot() {
@@ -7176,7 +7342,7 @@
       window._billConsigneeCode  = window._billConsigneeGstin && window._billConsigneeGstin.length >= 2
         ? window._billConsigneeGstin.substring(0, 2) : '00';
       // Regenerate with the overridden consignee (keep overrides across this one regeneration)
-      generateBillPDF(window._billOrder, window._billCompany, { ...window._billPendingMeta, _keepConsignee: true });
+      generateBillPDF(window._billOrder, window._billCompany, { ...window._billPendingMeta, _keepConsignee: true, _keepDocFields: true });
     }
 
     function resetConsignee() {
@@ -7185,7 +7351,7 @@
       window._billConsigneeState = undefined;
       window._billConsigneeGstin = undefined;
       window._billConsigneeCode = undefined;
-      generateBillPDF(window._billOrder, window._billCompany, window._billPendingMeta);
+      generateBillPDF(window._billOrder, window._billCompany, { ...window._billPendingMeta, _keepDocFields: true });
     }
 
     // ── Toggle between Invoice and Challan in preview modal ──
@@ -7333,12 +7499,17 @@
 
       if (!approved) {
         if (isQuotation) {
-          // Quotations are auto-saved; just show download/print/close options
+          _setupDocFieldsBar(true);
+          window._billOrder = order;
+          window._billCompany = company;
+          window._billPendingMeta = pendingMeta;
+          // Quotations are auto-saved; just show edit/download/print/close options
           foot.innerHTML = `
             <div style="flex:1;color:var(--green);font-weight:bold;display:flex;align-items:center;">&#128196; Quotation Saved!</div>
-            <button class="btn-cancel" onclick="closePreviewModal();showTab('quotations');">View Quotations</button>
-            <button class="btn-confirm" id="downloadPdfBtn">Download PDF</button>
-            <button class="btn-confirm" id="printPdfBtn" style="margin-left:8px;">Print</button>
+            <button type="button" class="btn-cancel" onclick="closePreviewModal();showTab('quotations');">View Quotations</button>
+            <button type="button" class="btn-confirm" onclick="toggleDocFieldsEdit()">&#9998; Edit Fields</button>
+            <button type="button" class="btn-confirm" id="downloadPdfBtn">Download PDF</button>
+            <button type="button" class="btn-confirm" id="printPdfBtn" style="margin-left:8px;">Print</button>
           `;
           document.getElementById('downloadPdfBtn').onclick = () => {
             const a = document.createElement('a');
@@ -7353,12 +7524,14 @@
           return;
         }
         _setupConsigneeBar(order);
+        _setupDocFieldsBar(false);
         // Show toggle bar for invoice/challan
         renderPreviewToggle();
         foot.innerHTML = `
-          <button class="btn-cancel" id="rejectBillBtn">Reject</button>
-          <button class="btn-confirm" style="margin-left:auto" onclick="toggleConsigneeBarFromFoot()">&#9998; Consignee</button>
-          <button class="btn-confirm" id="approvePrintBtn">Approve</button>
+          <button type="button" class="btn-cancel" id="rejectBillBtn">Reject</button>
+          <button type="button" class="btn-confirm" style="margin-left:auto" onclick="toggleDocFieldsEdit()">&#9998; Edit Fields</button>
+          <button type="button" class="btn-confirm" onclick="toggleConsigneeBarFromFoot()">&#9998; Consignee</button>
+          <button type="button" class="btn-confirm" id="approvePrintBtn">Approve</button>
         `;
         // Store order+company+pendingMeta on window so consignee handlers can regenerate
         window._billOrder = order;
@@ -7428,6 +7601,7 @@
         };
       } else {
         _setupConsigneeBar(order);
+        _setupDocFieldsBar(false);
         window._billOrder = order;
         window._billCompany = company;
         window._billPendingMeta = pendingMeta || { approved: true };
@@ -7435,10 +7609,11 @@
         renderPreviewToggle();
         foot.innerHTML = `
           <div style="flex:1;color:var(--green);font-weight:bold;display:flex;align-items:center;">Approved &#10003;</div>
-          <button class="btn-cancel" onclick="closePreviewModal()">Close</button>
-          <button class="btn-confirm" onclick="toggleConsigneeBarFromFoot()">&#9998; Consignee</button>
-          <button class="btn-confirm" id="downloadPdfBtn">Download PDF</button>
-          <button class="btn-confirm" id="printPdfBtn" style="margin-left:4px;">Print</button>
+          <button type="button" class="btn-cancel" onclick="closePreviewModal()">Close</button>
+          <button type="button" class="btn-confirm" onclick="toggleDocFieldsEdit()">&#9998; Edit Fields</button>
+          <button type="button" class="btn-confirm" onclick="toggleConsigneeBarFromFoot()">&#9998; Consignee</button>
+          <button type="button" class="btn-confirm" id="downloadPdfBtn">Download PDF</button>
+          <button type="button" class="btn-confirm" id="printPdfBtn" style="margin-left:4px;">Print</button>
         `;
         document.getElementById('downloadPdfBtn').onclick = () => {
           const curView = window._previewCurrentView || 'invoice';
