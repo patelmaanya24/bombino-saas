@@ -190,6 +190,25 @@ def _normalize_client_row(c: dict) -> dict:
     return out
 
 
+_SYNC_TOKEN_SQL = text("""
+SELECT md5(
+    COALESCE((SELECT MAX(updated_at)::text || ':' || COUNT(*) FILTER (WHERE is_deleted = false) FROM rolls), '') || '|' ||
+    COALESCE((SELECT MAX(updated_at)::text || ':' || COUNT(*) FILTER (WHERE is_deleted = false) FROM felts), '') || '|' ||
+    COALESCE((SELECT COUNT(*)::text || ':' || COALESCE(SUM(hashtext(id || status || reversed::text || COALESCE(extra_data::text, ''))), 0)::text FROM orders), '') || '|' ||
+    COALESCE((SELECT COUNT(*)::text || ':' || COALESCE(MAX(created_at)::text, '') FROM bills), '') || '|' ||
+    COALESCE((SELECT COUNT(*)::text || ':' || COALESCE(SUM(hashtext(id || COALESCE(extra_data::text, ''))), 0)::text FROM quotations), '') || '|' ||
+    COALESCE((SELECT COUNT(*) FILTER (WHERE is_deleted = false)::text || ':' || COALESCE(SUM(hashtext(id || name || COALESCE(product_rates::text, ''))), 0)::text FROM clients), '') || '|' ||
+    COALESCE((SELECT COUNT(*)::text || ':' || COUNT(*) FILTER (WHERE read = true)::text FROM notifications), '')
+)
+""")
+
+
+@app.get(f"{settings.API_V1_STR}/sync-token", summary="Lightweight change token for smart polling")
+async def get_sync_token(db: AsyncSession = Depends(get_db)):
+    token = (await db.execute(_SYNC_TOKEN_SQL)).scalar_one()
+    return {"token": token}
+
+
 @app.get(f"{settings.API_V1_STR}/state", summary="Bootstrap full inventory state")
 async def get_full_state(db: AsyncSession = Depends(get_db)):
     payload = (await db.execute(_STATE_SQL)).scalar_one()

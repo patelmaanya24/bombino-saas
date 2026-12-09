@@ -3445,6 +3445,7 @@
 
     const api = {
       getState: () => _apiFetch('/state'),
+      getSyncToken: () => _apiFetch('/sync-token'),
       createRoll: (data) => _apiFetch('/rolls/', { method: 'POST', body: JSON.stringify(data) }),
       createRollsBatch: (items) => _apiFetch('/rolls/batch', { method: 'POST', body: JSON.stringify(items) }),
       updateRoll: (id, data) => _apiFetch(`/rolls/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }),
@@ -3481,13 +3482,18 @@
 
     let _stateLoaded = false;
     let _statePromise = null;
+    let _lastSyncToken = null;
+    let _syncCheckInFlight = false;
 
     async function loadInitialState(force = false) {
       if (_statePromise && !force) return _statePromise;
       _setApiStatus(true);
       _statePromise = (async () => {
         try {
-          const data = await api.getState();
+          const [data, tokenRes] = await Promise.all([
+            api.getState(),
+            fetch(`${API_BASE}/sync-token`).then(r => r.ok ? r.json() : null).catch(() => null),
+          ]);
           inv.rolls = Array.isArray(data?.rolls) ? data.rolls : [];
           inv.felts = Array.isArray(data?.felts) ? data.felts : [];
           inv.orders = Array.isArray(data?.orders) ? data.orders : [];
@@ -3498,6 +3504,7 @@
             felts: Array.isArray(data?.clients?.felts) ? data.clients.felts : [],
           };
           inv.notifications = Array.isArray(data?.notifications) ? data.notifications : [];
+          if (tokenRes && tokenRes.token) _lastSyncToken = tokenRes.token;
           _stateLoaded = true;
           _setApiStatus(false);
           if (currentUser.name) {
@@ -3514,8 +3521,34 @@
       return _statePromise;
     }
 
+    async function checkForRemoteUpdates() {
+      if (!_stateLoaded || !currentUser.name || _syncCheckInFlight || _apiLoading) return;
+      if (document.visibilityState === 'hidden') return;
+      if (document.querySelector('.overlay.open')) return;
+      _syncCheckInFlight = true;
+      try {
+        const res = await fetch(`${API_BASE}/sync-token`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && data.token && _lastSyncToken && data.token !== _lastSyncToken) {
+          await loadInitialState(true);
+        } else if (data && data.token && !_lastSyncToken) {
+          _lastSyncToken = data.token;
+        }
+      } catch (_) {
+        // Silent background poll — ignore transient network blips
+      } finally {
+        _syncCheckInFlight = false;
+      }
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
       loadInitialState();
+      setInterval(checkForRemoteUpdates, 5000);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') checkForRemoteUpdates();
+      });
+      window.addEventListener('focus', () => checkForRemoteUpdates());
     });
 
     function sv() {
