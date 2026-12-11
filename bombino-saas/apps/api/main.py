@@ -9,7 +9,7 @@ from sqlalchemy import text
 
 from config import settings
 from database import get_db
-from routers import rolls, felts, cuts, orders, bills, clients, quotations, notifications
+from routers import rolls, felts, cuts, orders, bills, clients, quotations, notifications, users
 
 logger = logging.getLogger("bombino.api")
 
@@ -63,6 +63,7 @@ app.include_router(bills.router,         prefix=f"{settings.API_V1_STR}/bills", 
 app.include_router(clients.router,       prefix=f"{settings.API_V1_STR}/clients",       tags=["clients"])
 app.include_router(quotations.router,    prefix=f"{settings.API_V1_STR}/quotations",    tags=["quotations"])
 app.include_router(notifications.router, prefix=f"{settings.API_V1_STR}/notifications", tags=["notifications"])
+app.include_router(users.router,         prefix=f"{settings.API_V1_STR}/users",         tags=["users"])
 
 
 _STATE_SQL = text("""
@@ -198,7 +199,8 @@ SELECT md5(
     COALESCE((SELECT COUNT(*)::text || ':' || COALESCE(MAX(created_at)::text, '') FROM bills), '') || '|' ||
     COALESCE((SELECT COUNT(*)::text || ':' || COALESCE(SUM(hashtext(id || COALESCE(extra_data::text, ''))), 0)::text FROM quotations), '') || '|' ||
     COALESCE((SELECT COUNT(*) FILTER (WHERE is_deleted = false)::text || ':' || COALESCE(SUM(hashtext(id || name || COALESCE(product_rates::text, ''))), 0)::text FROM clients), '') || '|' ||
-    COALESCE((SELECT COUNT(*)::text || ':' || COUNT(*) FILTER (WHERE read = true)::text FROM notifications), '')
+    COALESCE((SELECT COUNT(*)::text || ':' || COUNT(*) FILTER (WHERE read = true)::text FROM notifications), '') || '|' ||
+    COALESCE((SELECT COUNT(*) FILTER (WHERE is_active = true)::text || ':' || COALESCE(SUM(hashtext(id || name || role)), 0)::text FROM users), '')
 )
 """)
 
