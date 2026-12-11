@@ -6395,12 +6395,14 @@
       });
 
       const quotId = 'QUOT-' + Date.now().toString().slice(-6);
+      const genDocDate = _formatDocDate(date);
       const quotData = {
         id: quotId,
         customer, address, state, gstin,
         type: primaryType,
         company,
         date,
+        docFields: { q_quotDate: genDocDate, q_refDate: genDocDate },
         totalPrice,
         items: pendingQuotItems.map(it => ({ ...it }))
       };
@@ -6737,6 +6739,23 @@
       return convert(Math.floor(num));
     }
 
+    function _formatDocDate(rawDate) {
+      const fmt = (dt) => dt.getDate().toString().padStart(2, '0') + '-' + (dt.getMonth() + 1).toString().padStart(2, '0') + '-' + dt.getFullYear().toString().slice(-2);
+      if (!rawDate) return fmt(new Date());
+      const s = String(rawDate).trim();
+      let m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+      if (m) {
+        return m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0') + '-' + m[3].slice(-2);
+      }
+      m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) {
+        return m[3] + '-' + m[2] + '-' + m[1].slice(-2);
+      }
+      const parsed = new Date(s);
+      if (!isNaN(parsed.getTime())) return fmt(parsed);
+      return fmt(new Date());
+    }
+
     async function generateBillPDF(order, company, pendingMeta) {
       try {
       // Hydrate consignee / doc-field overrides from saved order (or reset for fresh bill)
@@ -6782,8 +6801,8 @@
 
       // taxableAmt, cgstAmt, grandTotal computed after billItems is built below
 
-      const d = new Date();
-      const today = d.getDate().toString().padStart(2, '0') + '-' + (d.getMonth() + 1).toString().padStart(2, '0') + '-' + d.getFullYear().toString().slice(-2);
+      // Use saved record date (falls back to today only for brand-new records without a date)
+      const today = _formatDocDate(order && order.date);
 
       const qoutNo = order.id.replace('ORD-', '');
 
@@ -7734,9 +7753,13 @@
         const isBombino = (company || '').toLowerCase().includes('bombino');
         const coName    = isBombino ? 'BOMBINO' : 'TKB IMPEX';
         const coGSTIN   = isBombino ? '24AAWPP4999H1ZQ' : '24AACHA8578F1ZB';
-        const d = new Date();
-        const today = d.getDate().toString().padStart(2,'0') + '-' + (d.getMonth()+1).toString().padStart(2,'0') + '-' + d.getFullYear().toString().slice(-2);
-        const dcNo = order.id.replace('ORD-','DC-');
+        const df = (order && order.docFields) || {};
+        const challanDate = df.i_challanDate || df.i_invoiceDate || _formatDocDate(order && order.date);
+        const poDate = df.i_poDate || challanDate;
+        const dcNo = _escHtml(df.i_challanNo || order.id.replace('ORD-','DC-'));
+        const poNo = _escHtml(df.i_poNo || 'VERBAL');
+        const transport = _escHtml(df.i_transport || '____________________');
+        const lrNo = _escHtml(df.i_lrNo || '____________________');
         const billItems = (order.items && order.items.length) ? order.items : [{ type: order.type, code: order.code, y: order.y, x: order.x, units: order.units || 1 }];
         const itemRowsHtml = billItems.map((item, idx) => {
           const itIsRoll = item.type !== 'Felt';
@@ -7747,7 +7770,7 @@
           return `<tr style="vertical-align:top;"><td style="border:1px solid #000;padding:5px 6px;text-align:center;">${idx+1}</td><td style="border:1px solid #000;padding:5px 6px;text-align:left;line-height:1.45;"><div style="color:#000;font-size:10px;">${baseDesc}</div><div style="color:#000;font-size:9.5px;">${sizeDetail}</div></td><td style="border:1px solid #000;padding:5px 6px;text-align:center;">${item.units||1}</td><td style="border:1px solid #000;padding:5px 6px;text-align:center;">NOS</td></tr>`;
         }).join('');
         const headerHtml = isBombino ? `<div style="text-align:center;font-family:Arial,sans-serif;padding-bottom:8px;border-bottom:2.5px solid #000;"><div style="font-size:36px;font-weight:900;letter-spacing:2px;">BOMBINO</div><div style="font-size:9px;line-height:1.7;">PLOT NO.C BLOCK 835/4, B/H. RAMANBHAI VANZARA BUNGLOW,<br>VILLAGE RAKANPUR, TAL. KALOL, DIST. GANDHINAGAR-382721<br>(M): 9825023997, 8160037662<br>WEB: www.bombinobelts.com &nbsp; E-MAIL: patel_pankil@hotmail.com</div></div>` : `<div style="text-align:center;font-family:Arial,sans-serif;padding-bottom:8px;border-bottom:2.5px solid #000;"><div style="font-size:36px;font-weight:900;letter-spacing:2px;">TKB IMPEX</div><div style="font-size:9px;line-height:1.7;">214, Chanakyapuri Sector -6, Ghatlodia, Ahmedabad - 380 061.<br>Gujarat, India. &nbsp; Phone: (0091)(79) 2747 8050 | Mobile: (0091) 98250 23997<br>E-mail: patel_pankil@hotmail.com</div></div>`;
-        const tpl = `<div id="challanBox" style="font-family:Arial,sans-serif;padding:8mm 10mm;box-sizing:border-box;width:794px;font-size:11px;color:#000;">${headerHtml}<div style="text-align:center;font-weight:bold;font-size:13px;letter-spacing:2px;border:1px solid #000;padding:6px 0;margin:10px 0;">DELIVERY CHALLAN</div><table style="width:100%;border-collapse:collapse;border:1px solid #000;font-size:10.5px;"><tr><td style="width:60%;border-right:1px solid #000;border-bottom:1px solid #000;padding:6px 8px;vertical-align:top;line-height:1.7;"><div style="color:#000;">M/s. ${(order.customer||'').toUpperCase()}</div><div style="color:#000;border-bottom:1px dashed #999;">${order.address||''}</div><div style="color:#000;border-bottom:1px dashed #999;">${order.state?order.state.toUpperCase():''}</div></td><td style="border-bottom:1px solid #000;padding:6px 8px;vertical-align:top;line-height:1.9;"><div><b>D.C. No.:-</b> ${dcNo}</div><div><b>Date:-</b> ${today}</div><div><b>P.O.NO:-</b> VERBAL</div><div><b>Date:-</b> ${today}</div></td></tr><tr><td colspan="2" style="border-bottom:1px solid #000;padding:5px 8px;"><b>GSTIN NO.</b> ${order.gstin||''}</td></tr></table><table style="width:100%;border-collapse:collapse;font-size:10.5px;"><thead><tr style="font-weight:bold;"><th style="border:1px solid #000;border-top:none;padding:5px 6px;width:6%;">Sr.No</th><th style="border:1px solid #000;border-top:none;padding:5px 6px;text-align:left;">Description</th><th style="border:1px solid #000;border-top:none;padding:5px 6px;width:10%;">Qty</th><th style="border:1px solid #000;border-top:none;padding:5px 6px;width:10%;">Unit</th></tr></thead><tbody>${itemRowsHtml}<tr id="challanFillerRow"><td colspan="4" style="border-left:1px solid #000;border-right:1px solid #000;border-bottom:1px solid #000;"></td></tr></tbody></table><div style="border:1px solid #000;border-top:none;padding:5px 8px;font-size:10.5px;display:flex;gap:40px;"><span><b>Transport:-</b> ____________________</span><span><b>L.R.NO:-</b> ____________________</span></div><div style="border:1px solid #000;border-top:none;padding:5px 8px;font-size:10.5px;"><b>GSTIN NO. &nbsp; ${coGSTIN}</b></div><div style="border:1px solid #000;border-top:none;padding:10px 8px 30px;font-size:10.5px;"><div style="text-align:right;margin-bottom:4px;font-size:9.5px;">E &amp; O.E.</div><div style="text-align:right;font-weight:bold;font-size:11px;">For,${coName}</div></div><div style="border:1px solid #000;border-top:none;display:flex;font-size:10px;"><div style="flex:1;border-right:1px solid #000;padding:6px 8px;"><span style="font-weight:bold;text-decoration:underline;">Terms &amp; Conditions</span></div><div style="flex:1;padding:6px 8px;text-align:right;font-weight:bold;">(Authorised Signatory)</div></div><div style="border:1px solid #000;border-top:none;padding:8px;font-size:10.5px;display:flex;align-items:center;gap:10px;"><span>Receiver's Signature</span><span style="display:inline-block;width:200px;border-bottom:1px solid #000;">&nbsp;</span></div></div>`;
+        const tpl = `<div id="challanBox" style="font-family:Arial,sans-serif;padding:8mm 10mm;box-sizing:border-box;width:794px;font-size:11px;color:#000;">${headerHtml}<div style="text-align:center;font-weight:bold;font-size:13px;letter-spacing:2px;border:1px solid #000;padding:6px 0;margin:10px 0;">DELIVERY CHALLAN</div><table style="width:100%;border-collapse:collapse;border:1px solid #000;font-size:10.5px;"><tr><td style="width:60%;border-right:1px solid #000;border-bottom:1px solid #000;padding:6px 8px;vertical-align:top;line-height:1.7;"><div style="color:#000;">M/s. ${(order.customer||'').toUpperCase()}</div><div style="color:#000;border-bottom:1px dashed #999;">${order.address||''}</div><div style="color:#000;border-bottom:1px dashed #999;">${order.state?order.state.toUpperCase():''}</div></td><td style="border-bottom:1px solid #000;padding:6px 8px;vertical-align:top;line-height:1.9;"><div><b>D.C. No.:-</b> ${dcNo}</div><div><b>Date:-</b> ${_escHtml(challanDate)}</div><div><b>P.O.NO:-</b> ${poNo}</div><div><b>Date:-</b> ${_escHtml(poDate)}</div></td></tr><tr><td colspan="2" style="border-bottom:1px solid #000;padding:5px 8px;"><b>GSTIN NO.</b> ${order.gstin||''}</td></tr></table><table style="width:100%;border-collapse:collapse;font-size:10.5px;"><thead><tr style="font-weight:bold;"><th style="border:1px solid #000;border-top:none;padding:5px 6px;width:6%;">Sr.No</th><th style="border:1px solid #000;border-top:none;padding:5px 6px;text-align:left;">Description</th><th style="border:1px solid #000;border-top:none;padding:5px 6px;width:10%;">Qty</th><th style="border:1px solid #000;border-top:none;padding:5px 6px;width:10%;">Unit</th></tr></thead><tbody>${itemRowsHtml}<tr id="challanFillerRow"><td colspan="4" style="border-left:1px solid #000;border-right:1px solid #000;border-bottom:1px solid #000;"></td></tr></tbody></table><div style="border:1px solid #000;border-top:none;padding:5px 8px;font-size:10.5px;display:flex;gap:40px;"><span><b>Transport:-</b> ${transport}</span><span><b>L.R.NO:-</b> ${lrNo}</span></div><div style="border:1px solid #000;border-top:none;padding:5px 8px;font-size:10.5px;"><b>GSTIN NO. &nbsp; ${coGSTIN}</b></div><div style="border:1px solid #000;border-top:none;padding:10px 8px 30px;font-size:10.5px;"><div style="text-align:right;margin-bottom:4px;font-size:9.5px;">E &amp; O.E.</div><div style="text-align:right;font-weight:bold;font-size:11px;">For,${coName}</div></div><div style="border:1px solid #000;border-top:none;display:flex;font-size:10px;"><div style="flex:1;border-right:1px solid #000;padding:6px 8px;"><span style="font-weight:bold;text-decoration:underline;">Terms &amp; Conditions</span></div><div style="flex:1;padding:6px 8px;text-align:right;font-weight:bold;">(Authorised Signatory)</div></div><div style="border:1px solid #000;border-top:none;padding:8px;font-size:10.5px;display:flex;align-items:center;gap:10px;"><span>Receiver's Signature</span><span style="display:inline-block;width:200px;border-bottom:1px solid #000;">&nbsp;</span></div></div>`;
         const renderer = document.getElementById('challanRenderer');
         const wrap = document.getElementById('challanRendererWrap');
         renderer.innerHTML = tpl;
@@ -7883,6 +7906,10 @@
             order._challanBase64 = window._previewChallanBase64 || null;
             order.status = 'APPROVED';
             order._inventoryApplied = true;
+            const genDate = _formatDocDate(null);
+            if (!order.docFields || !order.docFields.i_invoiceDate) {
+              order.docFields = { ...(order.docFields || {}), i_invoiceDate: genDate };
+            }
 
             if (newClient) {
               if (newClient.type === 'Roll') inv.clients.rolls.push(newClient.data);
