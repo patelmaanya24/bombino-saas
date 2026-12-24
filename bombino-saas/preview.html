@@ -6889,6 +6889,8 @@
       const bankInfo = isBombino
         ? `<b>BANK NAME : HDFC BANK</b><br>A/C. NO: 50200030102651<br>IFSC CODE : HDFC0000049<br>BRANCH : BODAKDEV , AHMEDABAD`
         : `<b>Bank Name: YES BANK</b><br>A/c. No.: 021583800000415<br>IFSC Code: YESB0000215<br>Branch: MANINAGAR, AHMEDABAD.`;
+      const _dfBank = window._docFieldOverrides || {};
+      const showBankDetails = _dfBank.showBankDetails !== undefined ? Boolean(_dfBank.showBankDetails) : !isQuotation;
 
       // margins (padding inside inv-box for preprinted letterhead clearance)
       const topMm = isBombino ? 5.00 : 5.00;
@@ -7084,7 +7086,7 @@
 
         ${isBombino ? `
         <div class="inv-footer-grid" style="display: grid; grid-template-columns: 1.3fr 0.7fr; border: 1px solid #000; border-top: none; font-size: 10px;">
-          <div style="padding: 5px; border-right: 1px solid #000; display: flex; flex-direction: column; justify-content: flex-start;">
+          <div style="padding: 5px; border-right: 1px solid #000; display: flex; flex-direction: column; justify-content: space-between; gap: 6px;">
             <div style="font-size: 7.5px; line-height: 1.3; font-family: Arial, sans-serif; color: #000;">
               <span style="font-weight:bold; text-decoration: underline;">Terms &amp; Conditions</span><br>
               1. Goods once sold will not be accepted back under any circumstances<br>
@@ -7093,6 +7095,7 @@
               4. Our responsibilities ceases the moment the goods leaves our premises.<br>
               5. Subject to Ahmedabad jurisdiction
             </div>
+            ${showBankDetails ? `<div style="font-size: 8.5px; line-height: 1.4; font-family: Arial, sans-serif; color: #000; border-top: 1px solid #ccc; padding-top: 4px;">${bankInfo}</div>` : ''}
           </div>
           <div style="padding: 5px; display: flex; flex-direction: column; justify-content: flex-end;">
             <div style="text-align: right; font-weight: bold; font-size: 9.5px; margin-bottom: 25px;">For, ${coName.toUpperCase()}</div>
@@ -7104,7 +7107,8 @@
         </div>
         ` : `
         <div class="inv-footer-grid" style="display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #000; border-top: none; font-size: 10px;">
-          <div style="padding: 6px; border-right: 1px solid #000; display: flex; flex-direction: column; justify-content: flex-end;">
+          <div style="padding: 6px; border-right: 1px solid #000; display: flex; flex-direction: column; justify-content: ${showBankDetails ? 'space-between' : 'flex-end'};">
+            ${showBankDetails ? `<div style="font-size: 9px; line-height: 1.5; font-family: Arial, sans-serif; color: #000; margin-bottom: 6px;">${bankInfo}</div>` : ''}
             <div style="font-size: 8.5px; font-family: Arial, sans-serif;">E & O.E.</div>
           </div>
           <div style="padding: 6px; display: flex; flex-direction: column; justify-content: space-between;">
@@ -7355,7 +7359,7 @@
         <div class="inv-footer-grid" style="display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #000; border-top: none; font-size: 10px;">
           <div style="padding: 6px; border-right: 1px solid #000; display: flex; flex-direction: column; justify-content: space-between;">
             <div style="font-size: 9px; line-height: 1.55; font-family: Arial, sans-serif; color: #000;">
-              ${bankInfo}
+              ${showBankDetails ? bankInfo : ''}
             </div>
           </div>
           <div style="padding: 6px; display: flex; flex-direction: column; justify-content: space-between;">
@@ -7626,10 +7630,27 @@
       const isQuotation = !!(meta && meta.isQuotation);
       const specs = _docFieldSpec(isQuotation);
       const overrides = {};
+      if (window._docFieldOverrides && window._docFieldOverrides.showBankDetails !== undefined) {
+        overrides.showBankDetails = window._docFieldOverrides.showBankDetails;
+      }
       specs.forEach(f => {
         const el = document.getElementById('df_' + f.key);
         if (el) overrides[f.key] = el.value.trim();
       });
+      window._docFieldOverrides = overrides;
+      _persistDocFields(overrides);
+      generateBillPDF(window._billOrder, window._billCompany, {
+        ...meta,
+        _keepConsignee: true,
+        _keepDocFields: true,
+        redownload: isQuotation ? true : meta.redownload
+      });
+    }
+
+    function toggleBankDetails(checked) {
+      const meta = window._billPendingMeta || {};
+      const isQuotation = !!(meta && meta.isQuotation);
+      const overrides = { ...(window._docFieldOverrides || {}), showBankDetails: Boolean(checked) };
       window._docFieldOverrides = overrides;
       _persistDocFields(overrides);
       generateBillPDF(window._billOrder, window._billCompany, {
@@ -7845,6 +7866,9 @@
     function renderPreviewFoot(approved, order, company, pendingMeta) {
       const foot = document.getElementById('previewFoot');
       const isQuotation = pendingMeta && pendingMeta.isQuotation;
+      const _dfFoot = window._docFieldOverrides || {};
+      const bankChecked = _dfFoot.showBankDetails !== undefined ? Boolean(_dfFoot.showBankDetails) : !isQuotation;
+      const bankToggleHtml = `<label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;cursor:pointer;padding:4px 8px;border:1px solid var(--g300);border-radius:4px;background:#fff;color:var(--g800);"><input type="checkbox" id="showBankDetailsToggle" ${bankChecked ? 'checked' : ''} onchange="toggleBankDetails(this.checked)"> Bank Details</label>`;
 
       if (!approved) {
         if (isQuotation) {
@@ -7855,6 +7879,7 @@
           // Quotations are auto-saved; just show edit/download/print/close options
           foot.innerHTML = `
             <div style="flex:1;color:var(--green);font-weight:bold;display:flex;align-items:center;">&#128196; Quotation Saved!</div>
+            ${bankToggleHtml}
             <button type="button" class="btn-cancel" onclick="closePreviewModal();showTab('quotations');">View Quotations</button>
             <button type="button" class="btn-confirm" onclick="toggleDocFieldsEdit()">&#9998; Edit Fields</button>
             <button type="button" class="btn-confirm" id="downloadPdfBtn">Download PDF</button>
@@ -7878,7 +7903,8 @@
         renderPreviewToggle();
         foot.innerHTML = `
           <button type="button" class="btn-cancel" id="rejectBillBtn">Reject</button>
-          <button type="button" class="btn-confirm" style="margin-left:auto" onclick="toggleDocFieldsEdit()">&#9998; Edit Fields</button>
+          <span style="margin-left:auto">${bankToggleHtml}</span>
+          <button type="button" class="btn-confirm" onclick="toggleDocFieldsEdit()">&#9998; Edit Fields</button>
           <button type="button" class="btn-confirm" onclick="toggleConsigneeBarFromFoot()">&#9998; Consignee</button>
           <button type="button" class="btn-confirm" id="approvePrintBtn">Approve</button>
         `;
@@ -7962,6 +7988,7 @@
         renderPreviewToggle();
         foot.innerHTML = `
           <div style="flex:1;color:var(--green);font-weight:bold;display:flex;align-items:center;">Approved &#10003;</div>
+          ${bankToggleHtml}
           <button type="button" class="btn-cancel" onclick="closePreviewModal()">Close</button>
           <button type="button" class="btn-confirm" onclick="toggleDocFieldsEdit()">&#9998; Edit Fields</button>
           <button type="button" class="btn-confirm" onclick="toggleConsigneeBarFromFoot()">&#9998; Consignee</button>
