@@ -3426,15 +3426,23 @@
 
     async function _apiFetch(path, options = {}) {
       let res;
-      try {
-        res = await fetch(`${API_BASE}${path}`, {
-          headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-          ...options,
-        });
-      } catch (networkErr) {
-        const msg = `Cannot reach backend API (${API_BASE}${path}): ${networkErr.message}. Changes were not saved.`;
-        showApiError(msg);
-        throw new Error(msg);
+      const maxAttempts = 2;
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+          res = await fetch(`${API_BASE}${path}`, {
+            headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+            ...options,
+          });
+          break;
+        } catch (networkErr) {
+          if (attempt < maxAttempts) {
+            await new Promise(r => setTimeout(r, 600));
+            continue;
+          }
+          const msg = `Cannot reach backend API (${API_BASE}${path}): ${networkErr.message}. Changes were not saved.`;
+          showApiError(msg);
+          throw new Error(msg);
+        }
       }
       if (!res.ok) {
         let msg = `Request failed (${res.status})`;

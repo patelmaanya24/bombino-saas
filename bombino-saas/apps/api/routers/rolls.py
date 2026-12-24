@@ -75,8 +75,20 @@ async def create_roll(payload: RollPayload, db: AsyncSession = Depends(get_db)):
 
 @router.post("/batch", status_code=201, summary="Create multiple rolls in a lot")
 async def create_rolls_batch(items: List[RollPayload], db: AsyncSession = Depends(get_db)):
-    created = []
+    if not items:
+        return []
+    incoming_ids = [p.id for p in items if p.id]
+    existing_by_id = {}
+    if incoming_ids:
+        res = await db.execute(select(Roll).where(Roll.id.in_(incoming_ids)))
+        existing_by_id = {r.id: r for r in res.scalars().all()}
+
+    results = []
+    new_rows = []
     for payload in items:
+        if payload.id and payload.id in existing_by_id:
+            results.append(_serialize_roll(existing_by_id[payload.id]))
+            continue
         roll = Roll(
             id=payload.id or str(uuid.uuid4()),
             code=payload.code,
@@ -89,11 +101,12 @@ async def create_rolls_batch(items: List[RollPayload], db: AsyncSession = Depend
             lot_code=payload.lotCode,
         )
         db.add(roll)
-        created.append(roll)
-    await db.commit()
-    for roll in created:
-        await db.refresh(roll)
-    return [_serialize_roll(r) for r in created]
+        new_rows.append(roll)
+        results.append(_serialize_roll(roll))
+
+    if new_rows:
+        await db.commit()
+    return results
 
 
 @router.patch("/{roll_id}", summary="Update a roll")

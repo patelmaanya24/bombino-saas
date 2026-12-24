@@ -63,8 +63,20 @@ async def create_felt(payload: FeltPayload, db: AsyncSession = Depends(get_db)):
 
 @router.post("/batch", status_code=201, summary="Create multiple felts in a lot")
 async def create_felts_batch(items: List[FeltPayload], db: AsyncSession = Depends(get_db)):
-    created = []
+    if not items:
+        return []
+    incoming_ids = [p.id for p in items if p.id]
+    existing_by_id = {}
+    if incoming_ids:
+        res = await db.execute(select(Felt).where(Felt.id.in_(incoming_ids)))
+        existing_by_id = {f.id: f for f in res.scalars().all()}
+
+    results = []
+    new_rows = []
     for payload in items:
+        if payload.id and payload.id in existing_by_id:
+            results.append(_serialize_felt(existing_by_id[payload.id]))
+            continue
         felt = Felt(
             id=payload.id or str(uuid.uuid4()),
             code=payload.code,
@@ -74,11 +86,12 @@ async def create_felts_batch(items: List[FeltPayload], db: AsyncSession = Depend
             lot_code=payload.lotCode,
         )
         db.add(felt)
-        created.append(felt)
-    await db.commit()
-    for felt in created:
-        await db.refresh(felt)
-    return [_serialize_felt(f) for f in created]
+        new_rows.append(felt)
+        results.append(_serialize_felt(felt))
+
+    if new_rows:
+        await db.commit()
+    return results
 
 
 @router.patch("/{felt_id}", summary="Update a felt")
