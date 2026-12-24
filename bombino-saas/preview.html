@@ -6889,8 +6889,6 @@
       const bankInfo = isBombino
         ? `<b>BANK NAME : HDFC BANK</b><br>A/C. NO: 50200030102651<br>IFSC CODE : HDFC0000049<br>BRANCH : BODAKDEV , AHMEDABAD`
         : `<b>Bank Name: YES BANK</b><br>A/c. No.: 021583800000415<br>IFSC Code: YESB0000215<br>Branch: MANINAGAR, AHMEDABAD.`;
-      const _dfBank = window._docFieldOverrides || {};
-      const showBankDetails = _dfBank.showBankDetails !== undefined ? Boolean(_dfBank.showBankDetails) : !isQuotation;
 
       // margins (padding inside inv-box for preprinted letterhead clearance)
       const topMm = isBombino ? 5.00 : 5.00;
@@ -6929,6 +6927,8 @@
       `;
 
       const isQuotation = pendingMeta && pendingMeta.isQuotation;
+      const _dfBank = window._docFieldOverrides || {};
+      const showBankDetails = _dfBank.showBankDetails !== undefined ? Boolean(_dfBank.showBankDetails) : !isQuotation;
       const roundOff = grandTotal - (taxableAmt + totalTax);
       const billSignName = isBombino ? 'BOMBINO' : 'TKB IMPEX';
 
@@ -7866,6 +7866,8 @@
     function renderPreviewFoot(approved, order, company, pendingMeta) {
       const foot = document.getElementById('previewFoot');
       const isQuotation = pendingMeta && pendingMeta.isQuotation;
+      const _dfBank = window._docFieldOverrides || {};
+      const showBankDetails = _dfBank.showBankDetails !== undefined ? Boolean(_dfBank.showBankDetails) : !isQuotation;
       const _dfFoot = window._docFieldOverrides || {};
       const bankChecked = _dfFoot.showBankDetails !== undefined ? Boolean(_dfFoot.showBankDetails) : !isQuotation;
       const bankToggleHtml = `<label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;cursor:pointer;padding:4px 8px;border:1px solid var(--g300);border-radius:4px;background:#fff;color:var(--g800);"><input type="checkbox" id="showBankDetailsToggle" ${bankChecked ? 'checked' : ''} onchange="toggleBankDetails(this.checked)"> Bank Details</label>`;
