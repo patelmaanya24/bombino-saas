@@ -2900,11 +2900,11 @@
 
   <!-- ADD LOT MODAL -->
   <div class="overlay" id="addModal">
-    <div class="modal" style="max-width:780px">
+    <div class="modal" style="max-width:920px">
       <div class="modal-head">
         <div>
           <div class="modal-title" id="addModalTitle">Add Lot</div>
-          <div class="modal-sub">All items in a lot share the same lot code, company &amp; product</div>
+          <div class="modal-sub">All items in a lot share the same lot code &amp; company &mdash; choose a product per row</div>
         </div>
         <button class="modal-x" onclick="closeAdd()">&#215;</button>
       </div>
@@ -2929,7 +2929,7 @@
               <option>Other</option>
             </select>
           </div>
-          <div class="fgrp fg1"><label class="flbl">Product</label>
+          <div class="fgrp fg1"><label class="flbl">Default Product <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--g500)">(pre-fills new rows)</span></label>
             <select class="fsel" id="addProduct" onchange="onAddProductChange()">
               <option value="">-- Select Product --</option>
             </select>
@@ -4996,20 +4996,39 @@
       document.getElementById('addProduct').value = '';
       _buildLotTable(type);
     }
-    function onAddProductChange() { }
+    function _lotProductOptionsHtml(filterCategory, selectedId) {
+      const list = filterCategory ? PRODUCTS.filter(p => p.category === filterCategory || p.category === 'Other') : PRODUCTS;
+      let html = '<option value="">-- Select Product --</option>';
+      list.forEach(p => {
+        const sel = selectedId && String(p.id) === String(selectedId) ? ' selected' : '';
+        html += `<option value="${_escHtml(p.id)}"${sel}>${_escHtml(p.name)} [${_escHtml(p.hsn || 'no HSN')}]</option>`;
+      });
+      return html;
+    }
+
+    function onAddProductChange() {
+      const defVal = document.getElementById('addProduct').value;
+      if (!defVal) return;
+      document.querySelectorAll('#lotItemsBody .lot-product-select').forEach(sel => {
+        if (!sel.value) sel.value = defVal;
+      });
+    }
 
     function _buildLotTable(type) {
       const isRoll = type === 'Roll';
       const head = document.getElementById('lotItemsHead');
       head.innerHTML = isRoll
-        ? `<th>#</th><th>Item Code *</th><th>Y Length (m) *</th><th>X Width (m) *</th><th></th>`
-        : `<th>#</th><th>Item Code *</th><th>Units *</th><th></th>`;
+        ? `<th>#</th><th>Item Code *</th><th>Product</th><th>Y Length (m) *</th><th>X Width (m) *</th><th></th>`
+        : `<th>#</th><th>Item Code *</th><th>Product</th><th>Units *</th><th></th>`;
       document.getElementById('lotItemsBody').innerHTML = '';
     }
 
     let _lotRowCount = 0;
     function _addLotRow(type) {
-      const isRoll = (type || document.getElementById('addType').value) === 'Roll';
+      const cat = type || document.getElementById('addType').value;
+      const isRoll = cat === 'Roll';
+      const defaultProductId = document.getElementById('addProduct')?.value || '';
+      const prodOpts = _lotProductOptionsHtml(cat, defaultProductId);
       const tbody = document.getElementById('lotItemsBody');
       const idx = ++_lotRowCount;
       const tr = document.createElement('tr');
@@ -5017,11 +5036,13 @@
       tr.innerHTML = isRoll
         ? `<td style="color:var(--g500);width:32px">${idx}</td>
            <td><input type="text" placeholder="e.g. BR-${String(idx).padStart(3, '0')}" class="lot-code-input"></td>
+           <td><select class="fsel lot-product-select" style="min-width:170px">${prodOpts}</select></td>
            <td><input type="number" step="0.1" min="0" placeholder="100" class="lot-y-input"></td>
            <td><input type="number" step="0.01" min="0" placeholder="1.9" class="lot-x-input"></td>
            <td><button type="button" onclick="removeLotRow('lotRow_${idx}')" style="background:none;border:none;cursor:pointer;color:var(--red);font-size:15px">&#10005;</button></td>`
         : `<td style="color:var(--g500);width:32px">${idx}</td>
            <td><input type="text" placeholder="e.g. FT-${String(idx).padStart(3, '0')}" class="lot-code-input"></td>
+           <td><select class="fsel lot-product-select" style="min-width:170px">${prodOpts}</select></td>
            <td><input type="number" step="1" min="0" placeholder="10" class="lot-u-input"></td>
            <td><button type="button" onclick="removeLotRow('lotRow_${idx}')" style="background:none;border:none;cursor:pointer;color:var(--red);font-size:15px">&#10005;</button></td>`;
       tbody.appendChild(tr);
@@ -5052,16 +5073,17 @@
       const items = [];
       for (const row of rows) {
         const code = row.querySelector('.lot-code-input').value.trim();
+        const rowProductId = row.querySelector('.lot-product-select')?.value || productId || null;
         if (!code) return showErr('Each row must have an item code.');
         if (isRoll) {
           const y = parseFloat(row.querySelector('.lot-y-input').value) || 0;
           const x = parseFloat(row.querySelector('.lot-x-input').value) || 0;
           if (y <= 0 || x <= 0) return showErr(`Row "${code}": Y and X must be > 0.`);
-          items.push({ code, y, x });
+          items.push({ code, y, x, productId: rowProductId });
         } else {
           const units = parseInt(row.querySelector('.lot-u-input').value) || 0;
           if (units <= 0) return showErr(`Row "${code}": units must be > 0.`);
-          items.push({ code, units });
+          items.push({ code, units, productId: rowProductId });
         }
       }
 
@@ -5069,9 +5091,9 @@
       items.forEach(item => {
         const id = Date.now() + '_' + Math.random().toString(36).slice(2, 6);
         if (isRoll) {
-          batchPayload.push({ id, code: item.code, company, y: item.y, x: item.x, status: 'SEAL PACKED', cuts: [], productId, lotCode });
+          batchPayload.push({ id, code: item.code, company, y: item.y, x: item.x, status: 'SEAL PACKED', cuts: [], productId: item.productId, lotCode });
         } else {
-          batchPayload.push({ id, code: item.code, company, units: item.units, productId, lotCode });
+          batchPayload.push({ id, code: item.code, company, units: item.units, productId: item.productId, lotCode });
         }
       });
 
