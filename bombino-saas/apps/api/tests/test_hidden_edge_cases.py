@@ -1,0 +1,218 @@
+"""
+Hidden edge-case and regression tests for bombino-saas API.
+Compatible with both `python -m unittest` and `pytest`, requiring no live DB.
+"""
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import AsyncMock
+
+from fastapi.testclient import TestClient
+
+API_DIR = Path(__file__).resolve().parents[1]
+if str(API_DIR) not in sys.path:
+    sys.path.insert(0, str(API_DIR))
+
+import database  # noqa: E402
+import main  # noqa: E402
+
+
+class TestHealthAndErrorContracts(unittest.TestCase):
+    def tearDown(self) -> None:
+        main.app.dependency_overrides.clear()
+
+    def test_health_ok_when_db_responds(self) -> None:
+        mock_db = AsyncMock()
+        mock_db.execute = AsyncMock(return_value=None)
+        main.app.dependency_overrides[database.get_db] = lambda: mock_db
+
+        client = TestClient(main.app)
+        resp = client.get("/api/v1/health")
+        self.assertEqual(resp.status_code, 200)
+        body = resp.json()
+        self.assertEqual(body["status"], "ok")
+        self.assertEqual(body["db"], "ok")
+
+    def test_health_returns_503_when_db_unreachable(self) -> None:
+        mock_db = AsyncMock()
+        mock_db.execute = AsyncMock(side_effect=RuntimeError("connection refused"))
+        main.app.dependency_overrides[database.get_db] = lambda: mock_db
+
+        client = TestClient(main.app)
+        resp = client.get("/api/v1/health")
+        self.assertEqual(resp.status_code, 503)
+        body = resp.json()
+        self.assertEqual(body["status"], "error")
+        self.assertEqual(body["db"], "unreachable")
+
+    def test_unhandled_exception_returns_rfc7807(self) -> None:
+        mock_db = AsyncMock()
+        mock_db.execute = AsyncMock(side_effect=RuntimeError("boom"))
+        main.app.dependency_overrides[database.get_db] = lambda: mock_db
+
+        client = TestClient(main.app, raise_server_exceptions=False)
+        resp = client.get("/api/v1/sync-token")
+        self.assertEqual(resp.status_code, 500)
+        body = resp.json()
+        self.assertEqual(body["status"], 500)
+        self.assertEqual(body["title"], "Internal Server Error")
+        self.assertIn("boom", body["detail"])
+
+
+class TestStateNormalizationEdgeCases(unittest.TestCase):
+    def test_normalize_order_row_handles_nulls_and_empty_items(self) -> None:
+        row = {
+            "id": "ord-1",
+            "type": "Roll",
+            "company": "Bombino",
+            "customer": "Acme",
+            "address": None,
+            "state": None,
+            "gstin": None,
+            "status": "PENDING",
+            "items": [],
+            "rollId": None,
+            "feltId": None,
+            "code": None,
+            "y": None,
+            "x": None,
+            "corner": None,
+            "units": None,
+            "ratePerSqm": None,
+            "totalPrice": None,
+            "productId": None,
+            "date": None,
+            "reversed": 0,
+            "extra_data": None,
+        }
+        normalized = main._normalize_order_row(row)
+        self.assertEqual(normalized["address"], "")
+        self.assertEqual(normalized["totalPrice"], 0.0)
+        self.assertFalse(normalized["reversed"])
+        self.assertIsNone(normalized["code"])
+
+    def test_normalize_order_row_falls_back_to_first_item(self) -> None:
+        row = {
+            "id": "ord-2",
+            "type": "Roll",
+            "company": "Bombino",
+            "customer": "Acme",
+            "status": "PENDING",
+            "items": [{"type": "Roll", "itemId": "r-1", "code": "R100", "y": 10.0, "x": 5.0}],
+            "totalPrice": "125.5",
+            "reversed": False,
+            "extra_data": {"customNote": "urgent"},
+        }
+        normalized = main._normalize_order_row(row)
+        self.assertEqual(normalized["rollId"], "r-1")
+        self.assertEqual(normalized["code"], "R100")
+        self.assertEqual(normalized["y"], 10.0)
+        self.assertEqual(normalized["totalPrice"], 125.5)
+        self.assertEqual(normalized["customNote"], "urgent")
+
+    def test_normalize_client_row_omits_optional_none_fields(self) -> None:
+        row = {
+            "id": "cli-1",
+            "name": "Client A",
+            "address": None,
+            "state": None,
+            "gstin": None,
+            "productRates": None,
+            "ratePerSqm": None,
+            "totalRate": None,
+            "feltCode": None,
+        }
+        normalized = main._normalize_client_row(row)
+        self.assertEqual(normalized["productRates"], [])
+        self.assertNotIn("ratePerSqm", normalized)
+        self.assertNotIn("totalRate", normalized)
+        self.assertNotIn("feltCode", normalized)
+
+
+class TestDatabaseAndSchemaContracts(unittest.TestCase):
+    def test_pool_pre_ping_enabled(self) -> None:
+        self.assertTrue(getattr(database.engine.pool, "_pre_ping", False))
+
+    def test_openapi_schema_builds_cleanly(self) -> None:
+        schema = main.app.openapi()
+        self.assertIn("/api/v1/state", schema["paths"])
+        self.assertIn("/api/v1/sync-token", schema["paths"])
+        self.assertIn("/api/v1/products/", schema["paths"])
+        self.assertIn("/api/v1/products/{product_id}", schema["paths"])
+        self.assertIn("/api/v1/bills/{bill_id}", schema["paths"])
+        self.assertIn("patch", schema["paths"]["/api/v1/bills/{bill_id}"])
+        self.assertIn("patch", schema["paths"]["/api/v1/orders/{order_id}"])
+
+
+class TestNewEndpointsAndValidation(unittest.TestCase):
+    def tearDown(self) -> None:
+        main.app.dependency_overrides.clear()
+
+    def test_create_product_rejects_blank_name_and_bad_category(self) -> None:
+        client = TestClient(main.app)
+        resp1 = client.post("/api/v1/products/", json={"name": "", "hsn": "701969", "category": "Roll"})
+        self.assertEqual(resp1.status_code, 422)
+        resp2 = client.post("/api/v1/products/", json={"name": "Test", "hsn": "701969", "category": "Invalid"})
+        self.assertEqual(resp2.status_code, 422)
+
+    def test_update_bill_rejects_negative_total_price(self) -> None:
+        client = TestClient(main.app)
+        resp = client.patch("/api/v1/bills/bill-1", json={"totalPrice": -50})
+        self.assertEqual(resp.status_code, 422)
+
+    def test_update_order_updates_all_core_fields_and_rejects_negative_total(self) -> None:
+        from unittest.mock import MagicMock
+        from models import Order
+
+        order = Order(
+            id="ord-test",
+            type="Roll",
+            company="Bombino",
+            customer="Old Co",
+            address="Old Addr",
+            state="Gujarat",
+            gstin="24AAA",
+            status="PENDING",
+            items=[],
+            total_price=100.0,
+            date="01/01/2026",
+            reversed=False,
+            extra_data={},
+        )
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = order
+        mock_db = AsyncMock()
+        mock_db.execute = AsyncMock(return_value=mock_result)
+        main.app.dependency_overrides[database.get_db] = lambda: mock_db
+
+        client = TestClient(main.app)
+        bad = client.patch("/api/v1/orders/ord-test", json={"totalPrice": -10})
+        self.assertEqual(bad.status_code, 400)
+
+        resp = client.patch(
+            "/api/v1/orders/ord-test",
+            json={
+                "customer": "New Co",
+                "state": "Maharashtra",
+                "gstin": "",
+                "totalPrice": 2500.5,
+                "date": "25/12/2026",
+                "company": "TKB Impex",
+                "code": "2400mm x 1200mm",
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        body = resp.json()
+        self.assertEqual(body["customer"], "New Co")
+        self.assertEqual(body["state"], "Maharashtra")
+        self.assertEqual(body["gstin"], "")
+        self.assertEqual(body["totalPrice"], 2500.5)
+        self.assertEqual(body["date"], "25/12/2026")
+        self.assertEqual(body["company"], "TKB Impex")
+        self.assertEqual(body["code"], "2400mm x 1200mm")
+
+
+if __name__ == "__main__":
+    unittest.main()

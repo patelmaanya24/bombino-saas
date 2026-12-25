@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete
 from typing import Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 import uuid
 
 from database import get_db
@@ -21,7 +21,21 @@ class BillPayload(BaseModel):
     x: Optional[float] = None
     ratePerSqm: Optional[float] = None
     units: Optional[int] = None
-    totalPrice: float = 0.0
+    totalPrice: float = Field(default=0.0, ge=0)
+    date: Optional[str] = None
+    orderId: Optional[str] = None
+
+
+class BillUpdate(BaseModel):
+    type: Optional[str] = None
+    customer: Optional[str] = None
+    address: Optional[str] = None
+    code: Optional[str] = None
+    y: Optional[float] = None
+    x: Optional[float] = None
+    ratePerSqm: Optional[float] = Field(default=None, ge=0)
+    units: Optional[int] = Field(default=None, ge=0)
+    totalPrice: Optional[float] = Field(default=None, ge=0)
     date: Optional[str] = None
     orderId: Optional[str] = None
 
@@ -66,6 +80,45 @@ async def create_bill(payload: BillPayload, db: AsyncSession = Depends(get_db)):
         order_id=payload.orderId,
     )
     db.add(bill)
+    await db.commit()
+    await db.refresh(bill)
+    return _serialize_bill(bill)
+
+
+@router.patch("/{bill_id}", summary="Update a bill")
+async def update_bill(bill_id: str, payload: BillUpdate, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(Bill).where(Bill.id == bill_id))
+    bill = result.scalar_one_or_none()
+    if not bill:
+        raise HTTPException(status_code=404, detail="Bill not found")
+
+    data = payload.model_dump(exclude_unset=True)
+    if "type" in data and data["type"] is not None:
+        bill.type = data["type"]
+    if "customer" in data and data["customer"] is not None:
+        clean_customer = data["customer"].strip()
+        if not clean_customer:
+            raise HTTPException(status_code=400, detail="Customer name cannot be empty")
+        bill.customer = clean_customer
+    if "address" in data:
+        bill.address = data["address"]
+    if "code" in data:
+        bill.code = data["code"]
+    if "y" in data:
+        bill.y = data["y"]
+    if "x" in data:
+        bill.x = data["x"]
+    if "ratePerSqm" in data:
+        bill.rate_per_sqm = data["ratePerSqm"]
+    if "units" in data:
+        bill.units = data["units"]
+    if "totalPrice" in data and data["totalPrice"] is not None:
+        bill.total_price = float(data["totalPrice"])
+    if "date" in data:
+        bill.date = data["date"]
+    if "orderId" in data:
+        bill.order_id = data["orderId"]
+
     await db.commit()
     await db.refresh(bill)
     return _serialize_bill(bill)

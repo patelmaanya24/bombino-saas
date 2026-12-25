@@ -2451,6 +2451,7 @@
               <option value="product">Product-wise</option>
             </select>
           </label>
+          <input type="search" class="finp" id="invSearch" placeholder="Search code, dimensions, lot, product, HSN..." oninput="applyInvFilters()" style="margin-left:auto;min-width:220px;max-width:300px;padding:5px 10px;font-size:12px;background:#fff;">
         </div>
 
         <div class="sec" id="sec-rolls">
@@ -2486,7 +2487,7 @@
             <table class="tbl">
               <thead>
                 <tr>
-                  <th>Code</th>
+                  <th>Dimensions</th>
                   <th>Lot</th>
                   <th>Company</th>
                   <th>Product</th>
@@ -2533,6 +2534,7 @@
               <option value="lot">Lot-wise</option>
             </select>
           </label>
+          <input type="search" class="finp" id="piSearch" placeholder="Search code, dimensions, lot, product..." oninput="renderPurchaseInventory()" style="min-width:200px;max-width:280px;padding:5px 10px;font-size:12px;background:#fff;">
           <div style="margin-left:auto; font-size:12px; color:var(--g500); display:flex; align-items:center; gap:10px">
             <span class="pi-pill in-stock">In Stock</span>
             <span class="pi-pill sold-out">Sold / Used Out</span>
@@ -2574,7 +2576,7 @@
               <thead>
                 <tr>
                   <th>Status</th>
-                  <th>Code</th>
+                  <th>Dimensions</th>
                   <th>Lot</th>
                   <th>Company</th>
                   <th>Product</th>
@@ -2594,7 +2596,10 @@
     <!-- ORDERS TAB -->
     <div id="tab-orders" class="app-content" style="display:none">
       <div class="sec">
-        <div class="sec-head">Orders</div>
+        <div class="sec-head" style="flex-wrap:wrap;gap:10px;">
+          <span>Orders</span>
+          <input type="search" class="finp" id="ordersSearch" placeholder="Search order ID, customer, code, dimensions, status, date..." oninput="renderOrders()" style="min-width:220px;max-width:340px;padding:5px 10px;font-size:12px;background:#fff;font-weight:400;letter-spacing:0;text-transform:none;">
+        </div>
         <div class="tbl-scroll" tabindex="0" role="region" aria-label="Orders table">
           <table class="tbl">
             <thead>
@@ -2641,7 +2646,38 @@
           <div class="stat-sub">all time</div>
         </div>
       </div>
-      <div class="bills-grid">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;background:var(--g100);padding:10px 14px;border-radius:8px;border:1px solid var(--g300);margin-bottom:14px;">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--g700);text-transform:uppercase;letter-spacing:0.5px;">View:
+            <select id="billsView" class="finp" onchange="renderBills()" style="padding:5px 10px;font-size:12px;font-weight:600;background:#fff;">
+              <option value="flat">Flat</option>
+              <option value="client">Client-wise</option>
+            </select>
+          </label>
+          <input type="search" class="finp" id="billsSearch" placeholder="Search bill ID, customer, code, dimensions, date..." oninput="renderBills()" style="min-width:220px;max-width:340px;padding:5px 10px;font-size:12px;background:#fff;">
+        </div>
+      </div>
+      <div class="sec" id="billsClientWiseSec" style="display:none;">
+        <div class="sec-head">Invoices / Bills &mdash; Client-wise</div>
+        <div class="tbl-scroll" tabindex="0" role="region" aria-label="Client-wise bills table">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Bill ID</th>
+                <th>Type</th>
+                <th>Customer</th>
+                <th>Code / Dimensions</th>
+                <th>Qty / Size</th>
+                <th>Total</th>
+                <th>Date</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="billsClientWiseBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="bills-grid" id="billsFlatGrid">
         <div class="sec">
           <div class="sec-head">Roll Bills</div>
           <div class="tbl-scroll" tabindex="0" role="region" aria-label="Roll bills table">
@@ -2655,7 +2691,7 @@
                   <th>Rate /m&#178;</th>
                   <th>Total</th>
                   <th>Date</th>
-                  <th></th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody id="rollBillsBody"></tbody>
@@ -2670,11 +2706,11 @@
                 <tr>
                   <th>Bill ID</th>
                   <th>Customer</th>
-                  <th>Felt</th>
+                  <th>Dimensions</th>
                   <th>Units</th>
                   <th>Total Price</th>
                   <th>Date</th>
-                  <th></th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody id="feltBillsBody"></tbody>
@@ -2709,8 +2745,14 @@
         </div>
       </div>
       <div class="sec">
-        <div class="sec-head">Saved Quotations
-          <div style="display:flex;gap:8px">
+        <div class="sec-head" style="flex-wrap:wrap;gap:10px;">
+          <span>Saved Quotations</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="quotationsView" class="finp" onchange="renderQuotations()" style="padding:5px 10px;font-size:12px;font-weight:600;background:#fff;width:auto;">
+              <option value="flat">Flat</option>
+              <option value="client">Client-wise</option>
+            </select>
+            <input type="search" class="finp" id="quotationsSearch" placeholder="Search quot. ID, customer, product, date..." oninput="renderQuotations()" style="min-width:200px;max-width:280px;padding:5px 10px;font-size:12px;background:#fff;font-weight:400;letter-spacing:0;text-transform:none;">
             <button class="btn btn-black" onclick="openQuotationModal('Bombino')">+ Bombino Quotation</button>
             <button class="btn btn-black" onclick="openQuotationModal('TKB Impex')">+ TKB Quotation</button>
           </div>
@@ -2748,10 +2790,11 @@
             </div>
             <div style="display:flex; align-items:center; gap:6px;">
               <span style="font-weight:600; font-size:12px; color:var(--g700); text-transform:uppercase; letter-spacing:0.5px;">Filter by Product:</span>
-              <select class="finp" id="clientProdFilter" onchange="renderClients()" style="width:280px; padding:5px 10px; font-size:12px; background:#fff;">
+              <select class="finp" id="clientProdFilter" onchange="renderClients()" style="width:240px; padding:5px 10px; font-size:12px; background:#fff;">
                 <option value="">-- All Products --</option>
               </select>
             </div>
+            <input type="search" class="finp" id="clientsSearch" placeholder="Search name, address, GSTIN, product..." oninput="renderClients()" style="min-width:200px;max-width:280px;padding:5px 10px;font-size:12px;background:#fff;">
           </div>
           <button class="btn btn-black" onclick="openClientModal()">+ Add Client</button>
         </div>
@@ -2781,10 +2824,12 @@
     <!-- PRODUCTS TAB -->
     <div id="tab-products" class="app-content" style="display:none">
       <div class="sec">
-        <div class="sec-head">Product Catalogue
-          <span
-            style="font-size:12px;font-family:'Courier Prime',monospace;color:var(--g500);font-weight:400;letter-spacing:.05em">Reference
-            list of all products &amp; HSN codes</span>
+        <div class="sec-head" style="flex-wrap:wrap;gap:10px;">
+          <span>Product Catalogue</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input type="search" class="finp" id="productsSearch" placeholder="Search product name, HSN, category..." oninput="renderProductsTab()" style="min-width:220px;max-width:300px;padding:5px 10px;font-size:12px;background:#fff;font-weight:400;letter-spacing:0;text-transform:none;">
+            <button type="button" class="btn btn-black" onclick="openProductModal()">+ Add Product</button>
+          </div>
         </div>
         <div class="tbl-scroll" tabindex="0" role="region" aria-label="Products catalogue table">
           <table class="tbl" id="productsTable">
@@ -2792,8 +2837,9 @@
               <tr>
                 <th style="width:40px">#</th>
                 <th>Product Name</th>
-                <th style="width:90px">HSN Code</th>
+                <th style="width:110px">HSN Code</th>
                 <th style="width:120px">Category</th>
+                <th style="width:100px;text-align:center;">Actions</th>
               </tr>
             </thead>
             <tbody id="productsBody"></tbody>
@@ -3088,8 +3134,12 @@
 
         <!-- Existing client dropdown -->
         <div class="fg" id="oExistClientWrap" style="margin-bottom:10px">
+          <div class="fgrp">
+            <label class="flbl" for="oClientSearch">Search Client</label>
+            <input type="search" class="finp" id="oClientSearch" placeholder="Type name, city, or GSTIN..." oninput="_populateClientDropdown(oType)">
+          </div>
           <div class="fgrp fg1">
-            <label class="flbl">Select Client *</label>
+            <label class="flbl" for="oClientSel">Select Client *</label>
             <select class="fsel" id="oClientSel" onchange="onClientSelect()">
               <option value="">-- Select Client --</option>
             </select>
@@ -3104,8 +3154,8 @@
               placeholder="Address"></div>
           <div class="fgrp"><label class="flbl">State</label><input class="finp" id="oState"
               placeholder="e.g. Maharashtra"></div>
-          <div class="fgrp"><label class="flbl">GSTIN No.</label><input class="finp" id="oGstin"
-              placeholder="e.g. 27AAAAA0000A1Z5"></div>
+          <div class="fgrp"><label class="flbl">GSTIN No. (Optional)</label><input class="finp" id="oGstin"
+              placeholder="Optional — leave blank if N/A"></div>
         </div>
 
         <!-- Billing Company selector -->
@@ -3148,6 +3198,10 @@
         <!-- Item selector + price -->
         <div class="fg" style="margin-bottom:10px">
           <div class="fgrp">
+            <label class="flbl" for="oItemSearch">Search Item / Product</label>
+            <input type="search" class="finp" id="oItemSearch" placeholder="Code, dimensions, lot, or product..." oninput="_populateOrderItemsDropdown(oType)">
+          </div>
+          <div class="fgrp">
             <label class="flbl" id="oItemLabel">Roll *</label>
             <select class="fsel" id="oItem" onchange="onOrderItemChange()">
               <option value="">-- Select --</option>
@@ -3156,11 +3210,11 @@
           <div class="fgrp" id="oUnitsWrap" style="display:none"><label class="flbl">Units</label><input class="finp"
               id="oUnits" type="number" value="1" min="1"></div>
           <div class="fgrp" id="oPriceWrap">
-            <label class="flbl" id="oPriceLbl">Total Price (&#8377;)</label>
+            <label class="flbl" id="oPriceLbl">Total Rate (&#8377;)</label>
             <input class="finp" id="oPrice" type="number" value="0" step="0.01" min="0" oninput="oRefreshTotal()">
           </div>
           <div class="fgrp" id="oRateInfoWrap" style="display:none">
-            <label class="flbl">Computed Total (&#8377;)</label>
+            <label class="flbl">Rate Breakdown</label>
             <div class="info-box" id="oRateInfo" style="font-size:13px;font-family:'Barlow',sans-serif">--</div>
           </div>
           <div class="fgrp fg1" id="oInfoWrap" style="display:none">
@@ -3333,7 +3387,7 @@
 
   <script>
     // ── PRODUCTS CATALOGUE ──
-    const PRODUCTS = [
+    let PRODUCTS = [
       { id: 'P01', name: 'Woven fibreglass fabric coated with PTFE 5 mill brown', hsn: '701969', category: 'Roll' },
       { id: 'P02', name: 'Woven fibreglass fabric coated with PTFE 5 mill black', hsn: '701969', category: 'Roll' },
       { id: 'P03', name: 'Woven fibreglass fabric coated with PTFE 5 mill adhesive', hsn: '701969', category: 'Roll' },
@@ -3365,19 +3419,133 @@
 
     function renderProductsTab() {
       const body = document.getElementById('productsBody');
-      body.innerHTML = PRODUCTS.map((p, i) => `<tr>
+      if (!body) return;
+      const q = (document.getElementById('productsSearch')?.value || '').trim().toLowerCase();
+      const list = q
+        ? PRODUCTS.filter(p => `${p.id} ${p.name} ${p.hsn || ''} ${p.category || ''}`.toLowerCase().includes(q))
+        : PRODUCTS;
+      if (!list.length) {
+        body.innerHTML = '<tr><td class="empty-td" colspan="5">No products match your search</td></tr>';
+        return;
+      }
+      body.innerHTML = list.map((p, i) => `<tr>
         <td style="color:var(--g500);font-size:12px">${i + 1}</td>
-        <td style="font-weight:500">${p.name}</td>
-        <td class="dim-mono" style="text-align:center">${p.hsn || '&mdash;'}</td>
-        <td><span class="badge ${p.category === 'Roll' ? 'badge-ongoing' : p.category === 'Felt' ? 'badge-sealed' : 'badge-reversed'}" style="font-size:10px">${p.category}</span></td>
+        <td style="font-weight:500">${_escHtml(p.name)}</td>
+        <td class="dim-mono" style="text-align:center">${_escHtml(p.hsn || '') || '&mdash;'}</td>
+        <td><span class="badge ${p.category === 'Roll' ? 'badge-ongoing' : p.category === 'Felt' ? 'badge-sealed' : 'badge-reversed'}" style="font-size:10px">${_escHtml(p.category)}</span></td>
+        <td style="text-align:center;">
+          <div style="display:flex;gap:4px;justify-content:center;">
+            <button type="button" class="btn-eye" onclick="openProductModal('${_escHtml(p.id)}')" title="Edit Product">&#9998;</button>
+            <button type="button" class="btn-danger" onclick="deleteProductItem('${_escHtml(p.id)}')" title="Delete Product">&#128465;</button>
+          </div>
+        </td>
       </tr>`).join('');
+    }
+
+    function refreshAllProductDropdowns() {
+      // 1. Inventory product filter
+      const invSel = document.getElementById('filterProduct');
+      if (invSel) {
+        const prev = invSel.value;
+        invSel.innerHTML = '<option value="">All</option>';
+        PRODUCTS.forEach(p => { invSel.innerHTML += `<option value="${_escHtml(p.id)}">${_escHtml(p.name)}</option>`; });
+        invSel.value = prev;
+      }
+      // 2. Clients product filter
+      if (typeof _updateClientProductFilterDropdown === 'function') _updateClientProductFilterDropdown();
+      // 3. Add Lot dropdown + rows
+      const addType = document.getElementById('addType')?.value;
+      const addProdSel = document.getElementById('addProduct');
+      if (addProdSel && document.getElementById('addModal')?.classList.contains('open')) {
+        const prevDef = addProdSel.value;
+        _populateProductDropdown(addType);
+        addProdSel.value = prevDef;
+        document.querySelectorAll('#lotItemsBody .lot-product-select').forEach(sel => {
+          const prevVal = sel.value;
+          sel.innerHTML = _lotProductOptionsHtml(addType, prevVal);
+        });
+      }
+      // 4. Quotation modal product dropdown
+      if (document.getElementById('quotationModal')?.classList.contains('open') && typeof _populateQProductDropdown === 'function') {
+        _populateQProductDropdown();
+      }
+      renderProductsTab();
+    }
+
+    let _editProductId = null;
+    function openProductModal(id) {
+      _editProductId = id || null;
+      const p = id ? getProductById(id) : null;
+      document.getElementById('productModalTitle').textContent = p ? 'Edit Product' : 'Add Product';
+      document.getElementById('productSaveBtn').textContent = p ? 'Save Changes' : 'Add Product';
+      document.getElementById('prodName').value = p ? p.name : '';
+      document.getElementById('prodHsn').value = p ? (p.hsn || '') : '';
+      document.getElementById('prodCategory').value = p ? p.category : 'Roll';
+      document.getElementById('productErr').style.display = 'none';
+      document.getElementById('productModal').classList.add('open');
+      setTimeout(() => document.getElementById('prodName').focus(), 40);
+    }
+
+    function closeProductModal() {
+      document.getElementById('productModal').classList.remove('open');
+      _editProductId = null;
+    }
+
+    async function saveProductModal(e) {
+      if (e) e.preventDefault();
+      const errEl = document.getElementById('productErr');
+      const showErr = m => { errEl.textContent = m; errEl.style.display = 'block'; };
+      errEl.style.display = 'none';
+
+      const name = document.getElementById('prodName').value.trim();
+      const hsn = document.getElementById('prodHsn').value.trim();
+      const category = document.getElementById('prodCategory').value;
+      if (!name) return showErr('Product name is required.');
+
+      const btn = document.getElementById('productSaveBtn');
+      btn.disabled = true;
+      try {
+        if (_editProductId) {
+          const updated = await api.updateProduct(_editProductId, { name, hsn, category });
+          const idx = PRODUCTS.findIndex(x => x.id === _editProductId);
+          if (idx >= 0) PRODUCTS[idx] = updated;
+        } else {
+          const created = await api.createProduct({ name, hsn, category });
+          PRODUCTS.push(created);
+        }
+        closeProductModal();
+        refreshAllProductDropdowns();
+        renderAll();
+      } catch (err) {
+        showErr(err.message || 'Failed to save product');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function deleteProductItem(id) {
+      const p = getProductById(id);
+      if (!p) return;
+      if (!confirm(`Delete product "${p.name}"?`)) return;
+      const idx = PRODUCTS.findIndex(x => x.id === id);
+      const removed = PRODUCTS[idx];
+      PRODUCTS.splice(idx, 1);
+      refreshAllProductDropdowns();
+      try {
+        await api.deleteProduct(id);
+      } catch (err) {
+        PRODUCTS.splice(idx, 0, removed);
+        refreshAllProductDropdowns();
+        showApiError('Failed to delete product: ' + err.message);
+      }
     }
 
     function _populateProductDropdown(filterCategory) {
       const sel = document.getElementById('addProduct');
+      if (!sel) return;
       sel.innerHTML = '<option value="">-- Select Product --</option>';
       const list = filterCategory ? PRODUCTS.filter(p => p.category === filterCategory || p.category === 'Other') : PRODUCTS;
-      list.forEach(p => { sel.innerHTML += `<option value="${p.id}">${p.name} [${p.hsn || 'no HSN'}]</option>`; });
+      list.forEach(p => { sel.innerHTML += `<option value="${_escHtml(p.id)}">${_escHtml(p.name)} [${_escHtml(p.hsn || 'no HSN')}]</option>`; });
     }
 
     // ── LOGO ──
@@ -3476,6 +3644,7 @@
       updateOrder: (id, data) => _apiFetch(`/orders/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }),
       deleteOrder: (id) => _apiFetch(`/orders/${encodeURIComponent(id)}`, { method: 'DELETE' }),
       createBill: (data) => _apiFetch('/bills/', { method: 'POST', body: JSON.stringify(data) }),
+      updateBill: (id, data) => _apiFetch(`/bills/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }),
       deleteBill: (id) => _apiFetch(`/bills/${encodeURIComponent(id)}`, { method: 'DELETE' }),
       deleteBillsByOrder: (orderId) => _apiFetch(`/bills/by-order/${encodeURIComponent(orderId)}`, { method: 'DELETE' }),
       createQuotation: (data) => _apiFetch('/quotations/', { method: 'POST', body: JSON.stringify(data) }),
@@ -3489,6 +3658,10 @@
       renameUser: (id, data) => _apiFetch(`/users/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }),
       changeUserPassword: (id, data) => _apiFetch(`/users/${encodeURIComponent(id)}/password`, { method: 'PATCH', body: JSON.stringify(data) }),
       deleteUser: (id, ownerUserId) => _apiFetch(`/users/${encodeURIComponent(id)}?ownerUserId=${encodeURIComponent(ownerUserId)}`, { method: 'DELETE' }),
+      getProducts: () => _apiFetch('/products/'),
+      createProduct: (data) => _apiFetch('/products/', { method: 'POST', body: JSON.stringify(data) }),
+      updateProduct: (id, data) => _apiFetch(`/products/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }),
+      deleteProduct: (id) => _apiFetch(`/products/${encodeURIComponent(id)}`, { method: 'DELETE' }),
     };
 
     function _setApiStatus(loading, errorMsg = null) {
@@ -3525,6 +3698,10 @@
             felts: Array.isArray(data?.clients?.felts) ? data.clients.felts : [],
           };
           inv.notifications = Array.isArray(data?.notifications) ? data.notifications : [];
+          if (Array.isArray(data?.products) && data.products.length) {
+            PRODUCTS = data.products;
+            refreshAllProductDropdowns();
+          }
           if (tokenRes && tokenRes.token) _lastSyncToken = tokenRes.token;
           _stateLoaded = true;
           _setApiStatus(false);
@@ -4067,10 +4244,12 @@
       }
 
       // ── Rolls ──
+      const piQ = (document.getElementById('piSearch')?.value || '').trim().toLowerCase();
       let rolls = inv.rolls;
       if (company) rolls = rolls.filter(r => r.company === company);
       if (status === 'in-stock') rolls = rolls.filter(r => getRemY(r) >= 0.01);
       if (status === 'sold-out') rolls = rolls.filter(r => getRemY(r) < 0.01);
+      if (piQ) rolls = rolls.filter(r => `${r.code} ${r.lotCode || ''} ${r.company || ''} ${getProductLabel(r.productId)} ${getProductHsn(r.productId)} ${r.y}x${r.x}`.toLowerCase().includes(piQ));
 
       document.getElementById('piRollsBody').innerHTML = makeLotRows(rolls, rollRowFn, 8, true);
 
@@ -4079,6 +4258,7 @@
       if (company) felts = felts.filter(f => f.company === company);
       if (status === 'in-stock') felts = felts.filter(f => (f.units || 0) > 0);
       if (status === 'sold-out') felts = felts.filter(f => (f.units || 0) === 0);
+      if (piQ) felts = felts.filter(f => `${f.code} ${f.lotCode || ''} ${f.company || ''} ${getProductLabel(f.productId)} ${getProductHsn(f.productId)}`.toLowerCase().includes(piQ));
 
       document.getElementById('piFeltsBody').innerHTML = makeLotRows(felts, feltRowFn, 8, false);
 
@@ -4209,9 +4389,11 @@
       const b = document.getElementById('rollsBody');
       const { company, product, view } = _getInvFilters();
 
-      let rolls = inv.rolls;
+      const invQ = (document.getElementById('invSearch')?.value || '').trim().toLowerCase();
+      let rolls = inv.rolls.filter(r => getRemY(r) >= 0.01);
       if (company) rolls = rolls.filter(r => r.company === company);
       if (product) rolls = rolls.filter(r => r.productId === product);
+      if (invQ) rolls = rolls.filter(r => `${r.code} ${r.lotCode || ''} ${r.company || ''} ${r.status || ''} ${getProductLabel(r.productId)} ${getProductHsn(r.productId)} ${r.y}x${r.x}`.toLowerCase().includes(invQ));
 
       const rowFn = r => {
         const rem = getRemY(r);
@@ -4256,9 +4438,11 @@
       const b = document.getElementById('feltsBody');
       const { company, product, view } = _getInvFilters();
 
-      let felts = inv.felts;
+      const invQ = (document.getElementById('invSearch')?.value || '').trim().toLowerCase();
+      let felts = inv.felts.filter(f => (f.units || 0) > 0);
       if (company) felts = felts.filter(f => f.company === company);
       if (product) felts = felts.filter(f => f.productId === product);
+      if (invQ) felts = felts.filter(f => `${f.code} ${f.lotCode || ''} ${f.company || ''} ${f.location || ''} ${getProductLabel(f.productId)} ${getProductHsn(f.productId)}`.toLowerCase().includes(invQ));
 
       const rowFn = f => {
         const dotCls = (f.units || 0) === 0 ? 'used' : 'active';
@@ -4368,9 +4552,13 @@
 
     function renderOrders() {
       const b = document.getElementById('ordersBody');
-      if (!inv.orders.length) { b.innerHTML = `<tr><td class="empty-td" colspan="10">No orders yet</td></tr>`; return; }
+      const oq = (document.getElementById('ordersSearch')?.value || '').trim().toLowerCase();
+      const ordersList = oq
+        ? inv.orders.filter(o => `${o.id} ${o.customer || ''} ${o.address || ''} ${o.state || ''} ${o.gstin || ''} ${o.type || ''} ${o.code || ''} ${o.status || ''} ${o.date || ''} ${(o.items || []).map(it => it.code || '').join(' ')}`.toLowerCase().includes(oq))
+        : inv.orders;
+      if (!ordersList.length) { b.innerHTML = `<tr><td class="empty-td" colspan="10">${oq ? 'No orders match your search' : 'No orders yet'}</td></tr>`; return; }
       const cl = { TL: 'Top-Left', TR: 'Top-Right', BL: 'Bottom-Left', BR: 'Bottom-Right' };
-      b.innerHTML = inv.orders.map(o => {
+      b.innerHTML = ordersList.map(o => {
         const statusClass = 'badge-' + o.status.toLowerCase().replace(' ', '-');
         const firstIt = (o.items && o.items[0]) || {};
         const itemCount = o.items && o.items.length > 1 ? o.items.length : 0;
@@ -4381,7 +4569,7 @@
         const dispCorner = o.corner || firstIt.corner;
         const dims = itemCount ? `${itemCount} items` : (o.type === 'Roll' ? (dispY != null && dispX != null ? `${dispY}&times;${dispX}m` : '&mdash;') : `${dispUnits ?? 0} units`);
         const corner = dispCorner ? cl[dispCorner] : '&mdash;';
-        const price = o.totalPrice ? `&#8377;${o.totalPrice.toFixed(2)}` : '&mdash;';
+        const price = o.totalPrice != null ? `&#8377;${Number(o.totalPrice || 0).toFixed(2)}` : '&mdash;';
         const approveBtn = o.status === 'PENDING'
           ? `<button class="btn btn-black" style="padding:4px 10px;font-size:11px;background:#1a5fba" onclick="approveOrder('${o.id}')">&check; Approve</button>`
           : '';
@@ -4395,23 +4583,191 @@
             : `<button class="btn-reverse" onclick="openRollReversalModal('${o.id}')" title="Reverse this belt order">&#8617; Reverse</button>`)
           : '';
         return `<tr>
-      <td class="dim-mono" style="font-size:12px">${o.id}</td>
-      <td><strong>${o.customer}</strong><br><span style="font-size:11px;color:#777">${o.address || ''}</span></td>
-      <td><span class="badge ${o.type === 'Roll' ? 'badge-ongoing' : 'badge-sealed'}">${o.type}</span></td>
-      <td class="dim-mono">${dispCode}</td>
+      <td class="dim-mono" style="font-size:12px">${_escHtml(o.id)}</td>
+      <td><strong>${_escHtml(o.customer || '')}</strong><br><span style="font-size:11px;color:#777">${_escHtml(o.address || '')}</span></td>
+      <td><span class="badge ${o.type === 'Roll' ? 'badge-ongoing' : 'badge-sealed'}">${_escHtml(o.type || '')}</span></td>
+      <td class="dim-mono">${_escHtml(dispCode === '&mdash;' ? '' : dispCode) || '&mdash;'}</td>
       <td class="dim-mono">${dims}</td>
       <td style="font-size:12px">${corner}</td>
       <td class="dim-mono">${price}</td>
-      <td><span class="badge ${statusClass}">${o.status}</span></td>
-      <td style="font-size:12px;color:#777">${o.date}</td>
+      <td><span class="badge ${statusClass}">${_escHtml(o.status || '')}</span></td>
+      <td style="font-size:12px;color:#777">${_escHtml(o.date || '')}</td>
       <td style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">
         ${approveBtn}${fulfilBtn}${reverseBtn}
+        <button type="button" class="btn-eye" style="padding:4px 8px;font-size:11px;border:1px solid var(--g300);border-radius:4px;" onclick="openEditOrderModal('${_escHtml(o.id)}')" title="Edit Order / Invoice">&#9998; Edit</button>
         <button class="btn-outline" style="padding:4px 10px;font-size:11px" onclick="downloadBillForOrder('${o.id}')">&#128196; Bill</button>
         <button class="btn-outline" style="padding:4px 10px;font-size:11px;color:#1d4ed8;border-color:#1d4ed8" onclick="downloadChallanForOrder('${o.id}')">&#128203; Challan</button>
         <button class="btn-danger" onclick="deleteOrder('${o.id}')">&#128465;</button>
       </td>
     </tr>`;
       }).join('');
+    }
+
+    let _editOrderId = null;
+    function openEditOrderModal(id) {
+      const o = inv.orders.find(x => String(x.id) === String(id));
+      if (!o) return;
+      _editOrderId = o.id;
+      document.getElementById('eoId').value = o.id;
+      document.getElementById('eoDate').value = o.date || '';
+      document.getElementById('eoCompany').value = (o.company === 'TKB Impex') ? 'TKB Impex' : 'Bombino';
+      document.getElementById('eoType').value = o.type === 'Felt' ? 'Felt' : 'Roll';
+      document.getElementById('eoStatus').value = o.status || 'PENDING';
+      document.getElementById('eoCust').value = o.customer || '';
+      document.getElementById('eoAddr').value = o.address || '';
+      document.getElementById('eoState').value = o.state || '';
+      document.getElementById('eoGstin').value = o.gstin || '';
+      document.getElementById('eoCode').value = o.code || '';
+      document.getElementById('eoY').value = o.y != null ? o.y : '';
+      document.getElementById('eoX').value = o.x != null ? o.x : '';
+      document.getElementById('eoUnits').value = o.units != null ? o.units : '';
+      document.getElementById('eoCorner').value = o.corner || '';
+      document.getElementById('eoTotal').value = Number(o.totalPrice || 0).toFixed(2);
+      document.getElementById('editOrderErr').style.display = 'none';
+
+      const items = (o.items && o.items.length) ? o.items : [];
+      const wrap = document.getElementById('eoItemsWrap');
+      const tbody = document.getElementById('eoItemsBody');
+      if (!items.length) {
+        wrap.style.display = 'none';
+        tbody.innerHTML = '';
+      } else {
+        wrap.style.display = '';
+        tbody.innerHTML = items.map((it, idx) => `
+          <tr data-eo-idx="${idx}" style="border-top:1px solid var(--g200);">
+            <td style="padding:4px;"><input class="finp eo-it-code" style="font-size:12px;padding:4px 6px;" value="${_escHtml(it.code || '')}"></td>
+            <td style="padding:4px;"><select class="fsel eo-it-type" style="font-size:11px;padding:4px;"><option value="Roll" ${it.type !== 'Felt' ? 'selected' : ''}>Roll</option><option value="Felt" ${it.type === 'Felt' ? 'selected' : ''}>Felt</option></select></td>
+            <td style="padding:4px;"><input class="finp eo-it-y" type="number" step="0.01" min="0" style="font-size:12px;padding:4px 6px;" value="${it.y != null ? it.y : ''}"></td>
+            <td style="padding:4px;"><input class="finp eo-it-x" type="number" step="0.01" min="0" style="font-size:12px;padding:4px 6px;" value="${it.x != null ? it.x : ''}"></td>
+            <td style="padding:4px;"><input class="finp eo-it-units" type="number" step="1" min="0" style="font-size:12px;padding:4px 6px;" value="${it.units != null ? it.units : 1}"></td>
+            <td style="padding:4px;"><input class="finp eo-it-total" type="number" step="0.01" min="0" oninput="recalcEditOrderTotal()" style="font-size:12px;padding:4px 6px;font-weight:700;" value="${Number(it.totalPrice || 0).toFixed(2)}"></td>
+          </tr>
+        `).join('');
+      }
+      document.getElementById('editOrderModal').classList.add('open');
+    }
+
+    function recalcEditOrderTotal() {
+      const inputs = document.querySelectorAll('#eoItemsBody .eo-it-total');
+      if (!inputs.length) return;
+      let sum = 0;
+      inputs.forEach(inp => { sum += parseFloat(inp.value) || 0; });
+      document.getElementById('eoTotal').value = sum.toFixed(2);
+    }
+
+    function closeEditOrderModal() {
+      document.getElementById('editOrderModal').classList.remove('open');
+      _editOrderId = null;
+    }
+
+    async function saveEditOrder(e) {
+      if (e) e.preventDefault();
+      const o = inv.orders.find(x => String(x.id) === String(_editOrderId));
+      if (!o) return;
+      const errEl = document.getElementById('editOrderErr');
+      const showErr = m => { errEl.textContent = m; errEl.style.display = 'block'; };
+      errEl.style.display = 'none';
+
+      const customer = document.getElementById('eoCust').value.trim();
+      if (!customer) return showErr('Customer name is required.');
+      const totalPrice = parseFloat(document.getElementById('eoTotal').value);
+      if (isNaN(totalPrice) || totalPrice < 0) return showErr('Total amount must be 0 or greater.');
+
+      const origItems = (o.items && o.items.length) ? o.items : [];
+      const rowEls = document.querySelectorAll('#eoItemsBody tr');
+      let updatedItems = origItems.map(it => ({ ...it }));
+      if (rowEls.length) {
+        updatedItems = Array.from(rowEls).map((tr, i) => {
+          const base = { ...(origItems[i] || {}) };
+          const code = tr.querySelector('.eo-it-code').value.trim();
+          const type = tr.querySelector('.eo-it-type').value;
+          const yRaw = tr.querySelector('.eo-it-y').value;
+          const xRaw = tr.querySelector('.eo-it-x').value;
+          const uRaw = tr.querySelector('.eo-it-units').value;
+          const itTotal = parseFloat(tr.querySelector('.eo-it-total').value) || 0;
+          const y = yRaw !== '' ? parseFloat(yRaw) : null;
+          const x = xRaw !== '' ? parseFloat(xRaw) : null;
+          const units = uRaw !== '' ? parseInt(uRaw, 10) : 1;
+          const area = (y && x) ? y * x : 0;
+          return {
+            ...base,
+            code,
+            type,
+            y,
+            x,
+            units,
+            totalPrice: itTotal,
+            ratePerSqm: type === 'Roll' && area > 0 ? itTotal / area : base.ratePerSqm,
+          };
+        });
+        // If user manually overrode totalPrice on single-item order, keep item aligned so invoice PDF shows updated amount
+        if (updatedItems.length === 1 && Math.abs(updatedItems[0].totalPrice - totalPrice) > 0.005) {
+          updatedItems[0].totalPrice = totalPrice;
+          const area1 = (updatedItems[0].y && updatedItems[0].x) ? updatedItems[0].y * updatedItems[0].x : 0;
+          if (updatedItems[0].type === 'Roll' && area1 > 0) updatedItems[0].ratePerSqm = totalPrice / area1;
+        }
+      }
+
+      const yVal = document.getElementById('eoY').value;
+      const xVal = document.getElementById('eoX').value;
+      const uVal = document.getElementById('eoUnits').value;
+      const payload = {
+        date: document.getElementById('eoDate').value.trim(),
+        company: document.getElementById('eoCompany').value,
+        billingCompany: document.getElementById('eoCompany').value,
+        type: document.getElementById('eoType').value,
+        status: document.getElementById('eoStatus').value,
+        customer,
+        address: document.getElementById('eoAddr').value.trim(),
+        state: document.getElementById('eoState').value.trim(),
+        gstin: document.getElementById('eoGstin').value.trim(),
+        code: document.getElementById('eoCode').value.trim(),
+        y: yVal !== '' ? parseFloat(yVal) : null,
+        x: xVal !== '' ? parseFloat(xVal) : null,
+        units: uVal !== '' ? parseInt(uVal, 10) : null,
+        corner: document.getElementById('eoCorner').value || null,
+        totalPrice,
+        items: updatedItems,
+      };
+      if (payload.type === 'Roll' && payload.y && payload.x) {
+        payload.ratePerSqm = totalPrice / (payload.y * payload.x);
+      }
+
+      const btn = document.getElementById('eoSaveBtn');
+      btn.disabled = true;
+      try {
+        const updated = await api.updateOrder(o.id, payload);
+        Object.assign(o, updated || payload);
+        // Sync linked bill if one exists
+        const linkedBill = inv.bills.find(b => b.orderId === o.id);
+        if (linkedBill) {
+          const billPatch = {
+            type: payload.type,
+            customer: payload.customer,
+            address: payload.address,
+            code: payload.code,
+            y: payload.y,
+            x: payload.x,
+            units: payload.units,
+            ratePerSqm: payload.ratePerSqm ?? linkedBill.ratePerSqm,
+            totalPrice: payload.totalPrice,
+            date: payload.date,
+          };
+          try {
+            const ub = await api.updateBill(linkedBill.id, billPatch);
+            Object.assign(linkedBill, ub || billPatch);
+          } catch (bErr) {
+            console.error('Failed to sync linked bill:', bErr);
+          }
+        }
+        closeEditOrderModal();
+        renderOrders();
+        renderBills();
+      } catch (err) {
+        showErr(err.message || 'Failed to update order');
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     async function deleteOrder(id) {
@@ -4740,11 +5096,14 @@
       const catKey = _clientActiveCategory === 'Felt' ? 'felts' : 'rolls';
       const clients = inv.clients[catKey] || [];
       const prodFilter = document.getElementById('clientProdFilter')?.value || '';
+      const cq = (document.getElementById('clientsSearch')?.value || '').trim().toLowerCase();
 
       let rows = [];
 
       clients.forEach(c => {
         const rates = c.productRates || [];
+        const baseMatch = !cq || `${c.name || ''} ${c.address || ''} ${c.state || ''} ${c.gstin || ''} ${rates.map(pr => getProductLabel(pr.productId)).join(' ')}`.toLowerCase().includes(cq);
+        if (!baseMatch) return;
         if (!rates.length) {
           if (!prodFilter) {
             rows.push(`<tr>
@@ -5019,7 +5378,7 @@
       const head = document.getElementById('lotItemsHead');
       head.innerHTML = isRoll
         ? `<th>#</th><th>Item Code *</th><th>Product</th><th>Y Length (m) *</th><th>X Width (m) *</th><th></th>`
-        : `<th>#</th><th>Item Code *</th><th>Product</th><th>Units *</th><th></th>`;
+        : `<th>#</th><th>Dimensions *</th><th>Product</th><th>Units *</th><th></th>`;
       document.getElementById('lotItemsBody').innerHTML = '';
     }
 
@@ -5041,7 +5400,7 @@
            <td><input type="number" step="0.01" min="0" placeholder="1.9" class="lot-x-input"></td>
            <td><button type="button" onclick="removeLotRow('lotRow_${idx}')" style="background:none;border:none;cursor:pointer;color:var(--red);font-size:15px">&#10005;</button></td>`
         : `<td style="color:var(--g500);width:32px">${idx}</td>
-           <td><input type="text" placeholder="e.g. FT-${String(idx).padStart(3, '0')}" class="lot-code-input"></td>
+           <td><input type="text" placeholder="e.g. 2400mm x 1200mm" class="lot-code-input"></td>
            <td><select class="fsel lot-product-select" style="min-width:170px">${prodOpts}</select></td>
            <td><input type="number" step="1" min="0" placeholder="10" class="lot-u-input"></td>
            <td><button type="button" onclick="removeLotRow('lotRow_${idx}')" style="background:none;border:none;cursor:pointer;color:var(--red);font-size:15px">&#10005;</button></td>`;
@@ -5074,7 +5433,7 @@
       for (const row of rows) {
         const code = row.querySelector('.lot-code-input').value.trim();
         const rowProductId = row.querySelector('.lot-product-select')?.value || productId || null;
-        if (!code) return showErr('Each row must have an item code.');
+        if (!code) return showErr(isRoll ? 'Each row must have an item code.' : 'Each row must have dimensions.');
         if (isRoll) {
           const y = parseFloat(row.querySelector('.lot-y-input').value) || 0;
           const x = parseFloat(row.querySelector('.lot-x-input').value) || 0;
@@ -5193,8 +5552,9 @@
         if (!canFitCut(testRoll, y, x, 1, oSelectedCorner)) return showErr(`Not enough fabric space for ${y}m \u00d7 ${x}m cut.`);
 
         const area = y * x;
-        ratePerSqm = parseFloat(document.getElementById('oPrice').value) || 0;
-        totalPrice = area * ratePerSqm;
+        totalPrice = parseFloat(document.getElementById('oPrice').value) || 0;
+        if (totalPrice < 0) return showErr('Total rate cannot be negative.');
+        ratePerSqm = area > 0 ? totalPrice / area : 0;
         pendingOrderItems.push({ type: 'Roll', itemId, code: roll.code, y, x, corner: oSelectedCorner, ratePerSqm, totalPrice, company: roll.company });
         onBillCompanyChange(); // refresh mismatch warning
       } else {
@@ -5221,20 +5581,38 @@
       renderPendingItems();
     }
 
+    function _populateOrderItemsDropdown(t) {
+      const sel = document.getElementById('oItem');
+      if (!sel) return;
+      const prev = sel.value;
+      const q = (document.getElementById('oItemSearch')?.value || '').trim().toLowerCase();
+      sel.innerHTML = '<option value="">-- Select ' + (t === 'Felt' ? 'Felt (Dimensions)' : t) + ' --</option>';
+      const list = (t === 'Roll' ? inv.rolls : inv.felts).filter(it => {
+        if (t === 'Roll' && getRemY(it) < 0.01) return false;
+        if (t === 'Felt' && (it.units || 0) <= 0) return false;
+        if (!q) return true;
+        const pName = getProductLabel(it.productId);
+        const pHsn = getProductHsn(it.productId);
+        return `${it.code || ''} ${it.lotCode || ''} ${it.company || ''} ${pName} ${pHsn}`.toLowerCase().includes(q);
+      });
+      list.forEach(it => {
+        const pName = it.productId ? ` — ${getProductLabel(it.productId)}` : '';
+        const rem = t === 'Roll' ? ` (${getRemY(it).toFixed(1)}m rem)` : ` (${it.units || 0} units)`;
+        sel.innerHTML += `<option value="${_escHtml(it.id)}">${_escHtml(it.code)}${_escHtml(rem)}${_escHtml(pName)}</option>`;
+      });
+      if (prev && list.some(x => x.id === prev)) sel.value = prev;
+    }
+
     function onItemTypeChange() {
       const t = document.querySelector('input[name="oItemType"]:checked')?.value || 'Roll';
       oType = t;
-      document.getElementById('oItemLabel').textContent = t + ' *';
+      document.getElementById('oItemLabel').textContent = t === 'Felt' ? 'Felt (Dimensions) *' : (t + ' *');
       document.getElementById('oRollSection').style.display = t === 'Roll' ? 'block' : 'none';
       document.getElementById('oUnitsWrap').style.display = t === 'Felt' ? '' : 'none';
-      // Repopulate product dropdown
-      const sel = document.getElementById('oItem');
-      sel.innerHTML = '<option value="">-- Select ' + t + ' --</option>';
-      const list = t === 'Roll' ? inv.rolls : inv.felts;
-      list.forEach(it => {
-        const rem = t === 'Roll' ? ` (${getRemY(it).toFixed(1)}m rem)` : '';
-        sel.innerHTML += `<option value="${it.id}">${it.code}${rem}</option>`;
-      });
+      document.getElementById('oPriceLbl').textContent = 'Total Rate (\u20b9)';
+      const isearch = document.getElementById('oItemSearch');
+      if (isearch) isearch.value = '';
+      _populateOrderItemsDropdown(t);
       document.getElementById('oInfoWrap').style.display = 'none';
       document.getElementById('oRateInfoWrap').style.display = 'none';
     }
@@ -5257,21 +5635,19 @@
       document.getElementById('oInfoWrap').style.display = 'none';
       document.getElementById('oRateInfoWrap').style.display = 'none';
       document.getElementById('orderModalSub').textContent = type + ' Order';
-      document.getElementById('oItemLabel').textContent = type + ' *';
+      document.getElementById('oItemLabel').textContent = type === 'Felt' ? 'Felt (Dimensions) *' : (type + ' *');
+      document.getElementById('oPriceLbl').textContent = 'Total Rate (\u20b9)';
       document.getElementById('oRollSection').style.display = type === 'Roll' ? 'block' : 'none';
       document.getElementById('oUnitsWrap').style.display = type === 'Felt' ? '' : 'none';
+      const cs = document.getElementById('oClientSearch'); if (cs) cs.value = '';
+      const is = document.getElementById('oItemSearch'); if (is) is.value = '';
       // Set item type radio
       document.getElementById(type === 'Roll' ? 'oItemTypeRoll' : 'oItemTypeFelt').checked = true;
       renderPendingItems();
 
       // Populate items dropdown
+      _populateOrderItemsDropdown(type);
       const sel = document.getElementById('oItem');
-      sel.innerHTML = '<option value="">-- Select ' + type + ' --</option>';
-      const list = type === 'Roll' ? inv.rolls : inv.felts;
-      list.forEach(it => {
-        const rem = type === 'Roll' ? ` (${getRemY(it).toFixed(1)}m rem)` : '';
-        sel.innerHTML += `<option value="${it.id}">${it.code}${rem}</option>`;
-      });
 
       // Pre-select billing company from item's own company (user can override)
       let defaultBillCo = 'Bombino';
@@ -5310,11 +5686,18 @@
 
     function _populateClientDropdown(type) {
       const sel = document.getElementById('oClientSel');
+      if (!sel) return;
+      const prev = sel.value;
+      const q = (document.getElementById('oClientSearch')?.value || '').trim().toLowerCase();
       sel.innerHTML = '<option value="">-- Select Client --</option>';
-      const clients = type === 'Roll' ? inv.clients.rolls : inv.clients.felts;
-      clients.forEach(c => {
-        sel.innerHTML += `<option value="${c.id}">${c.name}</option>`;
+      const clients = (type === 'Roll' ? inv.clients.rolls : inv.clients.felts).filter(c => {
+        if (!q) return true;
+        return `${c.name || ''} ${c.address || ''} ${c.state || ''} ${c.gstin || ''}`.toLowerCase().includes(q);
       });
+      clients.forEach(c => {
+        sel.innerHTML += `<option value="${_escHtml(c.id)}">${_escHtml(c.name)}</option>`;
+      });
+      if (prev && clients.some(c => c.id === prev)) sel.value = prev;
     }
 
     function onClientTypeChange() {
@@ -5332,7 +5715,7 @@
           el.readOnly = false;
           el.classList.remove('ro-field');
         });
-        document.getElementById('oPriceLbl').textContent = (oType === 'Roll' ? 'Rate / m\u00b2' : 'Total Rate') + ' (\u20b9)';
+        document.getElementById('oPriceLbl').textContent = 'Total Rate (\u20b9)';
         document.getElementById('oPrice').readOnly = false;
         document.getElementById('oPrice').classList.remove('ro-field');
         document.getElementById('oRateInfoWrap').style.display = 'none';
@@ -5348,8 +5731,8 @@
           el.readOnly = true;
           el.classList.add('ro-field');
         });
-        // Price is always editable — client rate is a starting point, not locked
-        document.getElementById('oPriceLbl').textContent = (oType === 'Roll' ? 'Rate / m\u00b2' : 'Total Rate') + ' (\u20b9) [editable]';
+        // Price is always editable — total rate for this particular item
+        document.getElementById('oPriceLbl').textContent = 'Total Rate (\u20b9) [editable]';
         document.getElementById('oPrice').readOnly = false;
         document.getElementById('oPrice').classList.remove('ro-field');
         document.getElementById('oRateInfoWrap').style.display = 'none';
@@ -5397,26 +5780,41 @@
       document.getElementById('oPrice').readOnly = false;
       document.getElementById('oPrice').classList.remove('ro-field');
 
-      const prodId = document.getElementById('addProduct')?.value;
+      const itemInvId = document.getElementById('oItem')?.value;
+      const itemInvObj = oType === 'Roll'
+        ? inv.rolls.find(r => r.id === itemInvId)
+        : inv.felts.find(f => f.id === itemInvId);
+      const prodId = (itemInvObj && itemInvObj.productId) || document.getElementById('addProduct')?.value;
       const customRate = getClientProductRate(oType, id, prodId);
-      if (customRate !== null) {
-        document.getElementById('oPrice').value = customRate.toFixed(2);
-      } else if (client.productRates && client.productRates.length > 0) {
-        document.getElementById('oPrice').value = client.productRates[0].rate.toFixed(2);
+      const fallbackRate = (customRate !== null) ? customRate : (client.productRates && client.productRates.length > 0 ? client.productRates[0].rate : null);
+      if (fallbackRate !== null) {
+        if (oType === 'Felt') {
+          document.getElementById('oPrice').value = Number(fallbackRate).toFixed(2);
+        } else {
+          const y = parseFloat(document.getElementById('oY').value) || 0;
+          const x = parseFloat(document.getElementById('oX').value) || 0;
+          if (y > 0 && x > 0) {
+            document.getElementById('oPrice').value = (y * x * Number(fallbackRate)).toFixed(2);
+          } else {
+            document.getElementById('oRateInfo').textContent = `Saved client rate: \u20b9${Number(fallbackRate).toFixed(2)}/m\u00b2 — enter Y & X or Total Rate directly`;
+            document.getElementById('oRateInfoWrap').style.display = '';
+          }
+        }
       }
       oRefreshTotal();
     }
 
     function oRefreshTotal() {
-      // Show computed total whenever roll + valid dimensions + rate
+      // Total Rate is entered directly; for Rolls show implied rate/m² when dimensions are entered
       if (oType !== 'Roll') return;
       const y = parseFloat(document.getElementById('oY').value) || 0;
       const x = parseFloat(document.getElementById('oX').value) || 0;
-      const rate = parseFloat(document.getElementById('oPrice').value) || 0;
+      const totalRate = parseFloat(document.getElementById('oPrice').value) || 0;
       const rateInfoWrap = document.getElementById('oRateInfoWrap');
-      if (y > 0 && x > 0 && rate > 0) {
-        const total = (y * x * rate).toFixed(2);
-        document.getElementById('oRateInfo').textContent = `\u20b9${total}  (${y}m \u00d7 ${x}m \u00d7 \u20b9${rate}/m\u00b2)`;
+      if (y > 0 && x > 0 && totalRate > 0) {
+        const area = y * x;
+        const perSqm = (totalRate / area).toFixed(2);
+        document.getElementById('oRateInfo').textContent = `\u20b9${totalRate.toFixed(2)} total  (\u2248 \u20b9${perSqm}/m\u00b2 for ${y}m \u00d7 ${x}m)`;
         rateInfoWrap.style.display = '';
       } else {
         rateInfoWrap.style.display = 'none';
@@ -5445,9 +5843,9 @@
       }
       const ocReset = document.getElementById('oVizCanvas');
       if (ocReset) ocReset._hoveredCutIdx = null;
-      // Restore client rate if one is selected (so it doesn't stay at 0 after adding prev item)
+      // Restore saved total rate for Felt; for Roll keep Total Rate manual (avoid putting per-m² rate in Total Rate box)
       const savedRate = _getSelectedClientRate();
-      if (savedRate !== null) {
+      if (savedRate !== null && oType === 'Felt') {
         const currentPrice = parseFloat(document.getElementById('oPrice').value) || 0;
         if (currentPrice === 0) {
           document.getElementById('oPrice').value = savedRate.toFixed(2);
@@ -6195,11 +6593,14 @@
       document.getElementById('qUnitsWrap').style.display = 'none';
       // Set company radio
       document.getElementById(company === 'Bombino' ? 'qCompBombino' : 'qCompTKB').checked = true;
+      const qcs = document.getElementById('qClientSearch'); if (qcs) qcs.value = '';
+      const qps = document.getElementById('qProductSearch'); if (qps) qps.value = '';
       // Default client type to existing if clients exist
       const hasRollClients = inv.clients.rolls.length > 0;
       document.getElementById('qClientExisting').checked = hasRollClients;
       document.getElementById('qClientNew').checked = !hasRollClients;
       _populateQClientDropdown('Roll');
+      _populateQProductDropdown();
       onQClientTypeChange();
       renderQuotPendingItems();
       document.getElementById('quotationModal').classList.add('open');
@@ -6245,12 +6646,35 @@
     function _populateQClientDropdown(type) {
       const sel = document.getElementById('qClientSel');
       if (!sel) return;
+      const prev = sel.value;
+      const q = (document.getElementById('qClientSearch')?.value || '').trim().toLowerCase();
       sel.innerHTML = '<option value="">-- Select Client --</option>';
       const isRoll = !type || type !== 'Felt';
-      const clients = isRoll ? inv.clients.rolls : inv.clients.felts;
-      clients.forEach(c => {
-        sel.innerHTML += `<option value="${c.id}">${c.name}</option>`;
+      const clients = (isRoll ? inv.clients.rolls : inv.clients.felts).filter(c => {
+        if (!q) return true;
+        return `${c.name || ''} ${c.address || ''} ${c.state || ''} ${c.gstin || ''}`.toLowerCase().includes(q);
       });
+      clients.forEach(c => {
+        sel.innerHTML += `<option value="${_escHtml(c.id)}">${_escHtml(c.name)}</option>`;
+      });
+      if (prev && clients.some(c => c.id === prev)) sel.value = prev;
+    }
+
+    function _populateQProductDropdown() {
+      const cat = document.getElementById('qCategory')?.value || '';
+      const q = (document.getElementById('qProductSearch')?.value || '').trim().toLowerCase();
+      const prodSel = document.getElementById('qProductSel');
+      if (!prodSel) return;
+      const prev = prodSel.value;
+      prodSel.innerHTML = '<option value="">-- Select Product --</option>';
+      let list = cat ? PRODUCTS.filter(p => p.category === cat) : PRODUCTS;
+      if (q) {
+        list = PRODUCTS.filter(p => (!cat || p.category === cat) && `${p.name || ''} ${p.hsn || ''} ${p.category || ''}`.toLowerCase().includes(q));
+      }
+      list.forEach(p => {
+        prodSel.innerHTML += `<option value="${_escHtml(p.id)}">${_escHtml(p.name)}${p.hsn ? ' [HSN: ' + _escHtml(p.hsn) + ']' : ''}</option>`;
+      });
+      if (prev && list.some(p => p.id === prev)) prodSel.value = prev;
     }
 
     function closeQuotationModal() {
@@ -6272,13 +6696,11 @@
 
     function onQCategoryChange() {
       const cat = document.getElementById('qCategory').value;
+      const qps = document.getElementById('qProductSearch');
+      if (qps) qps.value = '';
+      _populateQProductDropdown();
       const prodSel = document.getElementById('qProductSel');
-      prodSel.innerHTML = '<option value="">-- Select Product --</option>';
-      const list = cat ? PRODUCTS.filter(p => p.category === cat) : PRODUCTS;
-      list.forEach(p => {
-        prodSel.innerHTML += `<option value="${p.id}">${p.name}${p.hsn ? ' [HSN: ' + p.hsn + ']' : ''}</option>`;
-      });
-      prodSel.value = '';
+      if (prodSel) prodSel.value = '';
       const isRoll = cat !== 'Felt';
       document.getElementById('qRollSection').style.display = isRoll ? 'block' : 'none';
       document.getElementById('qUnitsWrap').style.display = !isRoll ? '' : 'none';
@@ -6443,35 +6865,56 @@
 
     function renderQuotations() {
       const body = document.getElementById('quotationsBody');
-      const qs = inv.quotations || [];
+      const qq = (document.getElementById('quotationsSearch')?.value || '').trim().toLowerCase();
+      const view = document.getElementById('quotationsView')?.value || 'flat';
+      const allQs = inv.quotations || [];
+      const qs = qq
+        ? allQs.filter(q => `${q.id} ${q.company || ''} ${q.customer || ''} ${q.address || ''} ${q.state || ''} ${q.gstin || ''} ${q.date || ''} ${(q.items || []).map(it => it.code || '').join(' ')}`.toLowerCase().includes(qq))
+        : allQs;
+      const rowFn = q => {
+        const itemCount = (q.items || []).length;
+        const compBadge = q.company === 'Bombino'
+          ? '<span class="badge badge-ongoing" style="font-size:10px">Bombino</span>'
+          : '<span class="badge badge-sealed" style="font-size:10px">TKB Impex</span>';
+        return `<tr>
+          <td class="dim-mono" style="font-size:11px">${_escHtml(q.id)}</td>
+          <td>${compBadge}</td>
+          <td><strong>${_escHtml(q.customer || '')}</strong><br><span style="font-size:11px;color:#777">${_escHtml(q.address || '')}</span></td>
+          <td class="dim-mono" style="text-align:center">${itemCount}</td>
+          <td class="dim-mono"><strong>&#8377;${(q.totalPrice || 0).toFixed(2)}</strong></td>
+          <td style="font-size:11px;color:#777">${_escHtml(q.date || '')}</td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn-outline" style="padding:4px 10px;font-size:11px" onclick="redownloadQuotation('${q.id}')">&#128196; PDF</button>
+            <button class="btn-danger" onclick="deleteQuotation('${q.id}')">&#128465;</button>
+          </td>
+        </tr>`;
+      };
       if (!qs.length) {
-        body.innerHTML = '<tr><td class="empty-td" colspan="7">No quotations yet. Use the buttons above or the FAB menu to create one.</td></tr>';
-      } else {
-        body.innerHTML = qs.map(q => {
-          const itemCount = (q.items || []).length;
-          const compBadge = q.company === 'Bombino'
-            ? '<span class="badge badge-ongoing" style="font-size:10px">Bombino</span>'
-            : '<span class="badge badge-sealed" style="font-size:10px">TKB Impex</span>';
-          return `<tr>
-            <td class="dim-mono" style="font-size:11px">${q.id}</td>
-            <td>${compBadge}</td>
-            <td><strong>${q.customer}</strong><br><span style="font-size:11px;color:#777">${q.address || ''}</span></td>
-            <td class="dim-mono" style="text-align:center">${itemCount}</td>
-            <td class="dim-mono"><strong>&#8377;${(q.totalPrice || 0).toFixed(2)}</strong></td>
-            <td style="font-size:11px;color:#777">${q.date}</td>
-            <td style="display:flex;gap:6px;flex-wrap:wrap">
-              <button class="btn-outline" style="padding:4px 10px;font-size:11px" onclick="redownloadQuotation('${q.id}')">&#128196; PDF</button>
-              <button class="btn-danger" onclick="deleteQuotation('${q.id}')">&#128465;</button>
-            </td>
-          </tr>`;
+        body.innerHTML = `<tr><td class="empty-td" colspan="7">${qq ? 'No quotations match your search.' : 'No quotations yet. Use the buttons above or the FAB menu to create one.'}</td></tr>`;
+      } else if (view === 'client') {
+        const groups = {};
+        const order = [];
+        qs.forEach(q => {
+          const key = (q.customer || 'Unknown').trim().toLowerCase();
+          if (!groups[key]) { groups[key] = { name: q.customer || 'Unknown', items: [] }; order.push(key); }
+          groups[key].items.push(q);
+        });
+        body.innerHTML = order.map(k => {
+          const g = groups[k];
+          const sum = g.items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
+          return `<tr class="lot-header-row"><td colspan="7" style="padding:8px 16px;font-weight:800;">
+            ${_escHtml(g.name)} &nbsp;&mdash;&nbsp; <span style="font-size:11px;color:var(--g600);font-weight:600;">${g.items.length} quotation(s) &nbsp;|&nbsp; Total: &#8377;${sum.toFixed(2)}</span>
+          </td></tr>` + g.items.map(rowFn).join('');
         }).join('');
+      } else {
+        body.innerHTML = qs.map(rowFn).join('');
       }
-      const bombinoQ = qs.filter(q => q.company === 'Bombino');
-      const tkbQ = qs.filter(q => q.company === 'TKB Impex');
-      document.getElementById('statQuotTotal').textContent = qs.length;
+      const bombinoQ = allQs.filter(q => q.company === 'Bombino');
+      const tkbQ = allQs.filter(q => q.company === 'TKB Impex');
+      document.getElementById('statQuotTotal').textContent = allQs.length;
       document.getElementById('statQuotBombino').textContent = bombinoQ.length;
       document.getElementById('statQuotTKB').textContent = tkbQ.length;
-      document.getElementById('statQuotGrand').innerHTML = '&#8377;' + qs.reduce((s, q) => s + (q.totalPrice || 0), 0).toFixed(0);
+      document.getElementById('statQuotGrand').innerHTML = '&#8377;' + allQs.reduce((s, q) => s + (q.totalPrice || 0), 0).toFixed(0);
     }
 
     async function deleteQuotation(id) {
@@ -6501,33 +6944,201 @@
     function renderBills() {
       const rb = document.getElementById('rollBillsBody');
       const fb = document.getElementById('feltBillsBody');
-      const rollBills = inv.bills.filter(b => b.type === 'Roll');
-      const feltBills = inv.bills.filter(b => b.type === 'Felt');
+      const cwb = document.getElementById('billsClientWiseBody');
+      const cwSec = document.getElementById('billsClientWiseSec');
+      const flatGrid = document.getElementById('billsFlatGrid');
+      const view = document.getElementById('billsView')?.value || 'flat';
+      const bq = (document.getElementById('billsSearch')?.value || '').trim().toLowerCase();
+
+      const matchBill = b => !bq || `${b.id} ${b.type || ''} ${b.customer || ''} ${b.address || ''} ${b.code || ''} ${b.orderId || ''} ${b.date || ''}`.toLowerCase().includes(bq);
+      const rollBills = inv.bills.filter(b => b.type === 'Roll' && matchBill(b));
+      const feltBills = inv.bills.filter(b => b.type === 'Felt' && matchBill(b));
+      const allFiltered = inv.bills.filter(matchBill);
+
+      if (cwSec && flatGrid) {
+        cwSec.style.display = view === 'client' ? '' : 'none';
+        flatGrid.style.display = view === 'client' ? 'none' : '';
+      }
+
+      const actionsHtml = b => `
+        <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
+          <button type="button" class="btn-eye" style="padding:3px 7px;font-size:11px;border:1px solid var(--g300);border-radius:4px;" onclick="openEditBillModal('${_escHtml(b.id)}')" title="Edit Bill">&#9998;</button>
+          ${b.orderId ? `<button type="button" class="btn-outline" style="padding:3px 8px;font-size:10px;" onclick="downloadBillForOrder('${_escHtml(b.orderId)}')" title="Open Tax Invoice PDF">&#128196;</button>` : ''}
+          <button class="btn-danger" onclick="deleteBill('${_escHtml(b.id)}')">&#128465;</button>
+        </div>
+      `;
+
       rb.innerHTML = rollBills.length ? rollBills.map(b => `<tr>
-    <td class="dim-mono" style="font-size:11px">${b.id}</td>
-    <td><strong>${b.customer}</strong><br><span style="font-size:11px;color:#777">${b.address || ''}</span></td>
-    <td class="dim-mono">${b.code || '&mdash;'}</td>
+    <td class="dim-mono" style="font-size:11px">${_escHtml(b.id)}</td>
+    <td><strong>${_escHtml(b.customer || '')}</strong><br><span style="font-size:11px;color:#777">${_escHtml(b.address || '')}</span></td>
+    <td class="dim-mono">${_escHtml(b.code || '') || '&mdash;'}</td>
     <td class="dim-mono">${b.y != null && b.x != null ? `${b.y}\u00d7${b.x}m` : '&mdash;'}</td>
     <td class="dim-mono">&#8377;${(b.ratePerSqm || 0).toFixed(2)}</td>
     <td class="dim-mono"><strong>&#8377;${(b.totalPrice || 0).toFixed(2)}</strong></td>
-    <td style="font-size:11px;color:#777">${b.date}</td>
-    <td><button class="btn-danger" onclick="deleteBill('${b.id}')">&#128465;</button></td>
-  </tr>`).join('') : `<tr><td class="empty-td" colspan="8">No roll bills yet</td></tr>`;
+    <td style="font-size:11px;color:#777">${_escHtml(b.date || '')}</td>
+    <td>${actionsHtml(b)}</td>
+  </tr>`).join('') : `<tr><td class="empty-td" colspan="8">${bq ? 'No roll bills match your search' : 'No roll bills yet'}</td></tr>`;
+
       fb.innerHTML = feltBills.length ? feltBills.map(b => `<tr>
-    <td class="dim-mono" style="font-size:11px">${b.id}</td>
-    <td><strong>${b.customer}</strong><br><span style="font-size:11px;color:#777">${b.address || ''}</span></td>
-    <td class="dim-mono">${b.code || '&mdash;'}</td>
+    <td class="dim-mono" style="font-size:11px">${_escHtml(b.id)}</td>
+    <td><strong>${_escHtml(b.customer || '')}</strong><br><span style="font-size:11px;color:#777">${_escHtml(b.address || '')}</span></td>
+    <td class="dim-mono">${_escHtml(b.code || '') || '&mdash;'}</td>
     <td class="dim-mono">${b.units || 1}</td>
     <td class="dim-mono"><strong>&#8377;${(b.totalPrice || 0).toFixed(2)}</strong></td>
-    <td style="font-size:11px;color:#777">${b.date}</td>
-    <td><button class="btn-danger" onclick="deleteBill('${b.id}')">&#128465;</button></td>
-  </tr>`).join('') : `<tr><td class="empty-td" colspan="7">No felt bills yet</td></tr>`;
-      const totalRoll = rollBills.reduce((s, b) => s + (b.totalPrice || 0), 0);
-      const totalFelt = feltBills.reduce((s, b) => s + (b.totalPrice || 0), 0);
+    <td style="font-size:11px;color:#777">${_escHtml(b.date || '')}</td>
+    <td>${actionsHtml(b)}</td>
+  </tr>`).join('') : `<tr><td class="empty-td" colspan="7">${bq ? 'No felt bills match your search' : 'No felt bills yet'}</td></tr>`;
+
+      if (cwb && view === 'client') {
+        if (!allFiltered.length) {
+          cwb.innerHTML = `<tr><td class="empty-td" colspan="8">${bq ? 'No bills match your search' : 'No bills yet'}</td></tr>`;
+        } else {
+          const groups = {};
+          const order = [];
+          allFiltered.forEach(b => {
+            const key = (b.customer || 'Unknown').trim().toLowerCase();
+            if (!groups[key]) { groups[key] = { name: b.customer || 'Unknown', items: [] }; order.push(key); }
+            groups[key].items.push(b);
+          });
+          cwb.innerHTML = order.map(k => {
+            const g = groups[k];
+            const sum = g.items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
+            const header = `<tr class="lot-header-row"><td colspan="8" style="padding:8px 16px;font-weight:800;">
+              ${_escHtml(g.name)} &nbsp;&mdash;&nbsp; <span style="font-size:11px;color:var(--g600);font-weight:600;">${g.items.length} invoice(s) &nbsp;|&nbsp; Total: &#8377;${sum.toFixed(2)}</span>
+            </td></tr>`;
+            const bodyRows = g.items.map(b => {
+              const qtySize = b.type === 'Roll'
+                ? (b.y != null && b.x != null ? `${b.y}\u00d7${b.x}m` : '&mdash;')
+                : `${b.units || 1} units`;
+              return `<tr>
+                <td class="dim-mono" style="font-size:11px">${_escHtml(b.id)}</td>
+                <td><span class="badge ${b.type === 'Roll' ? 'badge-ongoing' : 'badge-sealed'}">${_escHtml(b.type || '')}</span></td>
+                <td><strong>${_escHtml(b.customer || '')}</strong><br><span style="font-size:11px;color:#777">${_escHtml(b.address || '')}</span></td>
+                <td class="dim-mono">${_escHtml(b.code || '') || '&mdash;'}</td>
+                <td class="dim-mono">${qtySize}</td>
+                <td class="dim-mono"><strong>&#8377;${(b.totalPrice || 0).toFixed(2)}</strong></td>
+                <td style="font-size:11px;color:#777">${_escHtml(b.date || '')}</td>
+                <td>${actionsHtml(b)}</td>
+              </tr>`;
+            }).join('');
+            return header + bodyRows;
+          }).join('');
+        }
+      }
+
+      const allRoll = inv.bills.filter(b => b.type === 'Roll');
+      const allFelt = inv.bills.filter(b => b.type === 'Felt');
+      const totalRoll = allRoll.reduce((s, b) => s + (b.totalPrice || 0), 0);
+      const totalFelt = allFelt.reduce((s, b) => s + (b.totalPrice || 0), 0);
       document.getElementById('statRollBills').innerHTML = '&#8377;' + totalRoll.toFixed(0);
       document.getElementById('statFeltBills').innerHTML = '&#8377;' + totalFelt.toFixed(0);
       document.getElementById('statRevenue').innerHTML = '&#8377;' + (totalRoll + totalFelt).toFixed(0);
       document.getElementById('statOrders').textContent = inv.orders.length;
+    }
+
+    let _editBillId = null;
+    function openEditBillModal(id) {
+      const b = inv.bills.find(x => String(x.id) === String(id));
+      if (!b) return;
+      _editBillId = b.id;
+      document.getElementById('ebId').value = b.id;
+      document.getElementById('ebType').value = b.type === 'Felt' ? 'Felt' : 'Roll';
+      document.getElementById('ebDate').value = b.date || '';
+      document.getElementById('ebCust').value = b.customer || '';
+      document.getElementById('ebAddr').value = b.address || '';
+      document.getElementById('ebCode').value = b.code || '';
+      document.getElementById('ebY').value = b.y != null ? b.y : '';
+      document.getElementById('ebX').value = b.x != null ? b.x : '';
+      document.getElementById('ebUnits').value = b.units != null ? b.units : '';
+      document.getElementById('ebRate').value = b.ratePerSqm != null ? b.ratePerSqm : '';
+      document.getElementById('ebTotal').value = Number(b.totalPrice || 0).toFixed(2);
+      document.getElementById('editBillErr').style.display = 'none';
+      document.getElementById('editBillModal').classList.add('open');
+    }
+
+    function closeEditBillModal() {
+      document.getElementById('editBillModal').classList.remove('open');
+      _editBillId = null;
+    }
+
+    async function saveEditBill(e) {
+      if (e) e.preventDefault();
+      const b = inv.bills.find(x => String(x.id) === String(_editBillId));
+      if (!b) return;
+      const errEl = document.getElementById('editBillErr');
+      const showErr = m => { errEl.textContent = m; errEl.style.display = 'block'; };
+      errEl.style.display = 'none';
+
+      const customer = document.getElementById('ebCust').value.trim();
+      if (!customer) return showErr('Customer name is required.');
+      const totalPrice = parseFloat(document.getElementById('ebTotal').value);
+      if (isNaN(totalPrice) || totalPrice < 0) return showErr('Total amount must be 0 or greater.');
+
+      const yRaw = document.getElementById('ebY').value;
+      const xRaw = document.getElementById('ebX').value;
+      const uRaw = document.getElementById('ebUnits').value;
+      const rRaw = document.getElementById('ebRate').value;
+      const payload = {
+        type: document.getElementById('ebType').value,
+        date: document.getElementById('ebDate').value.trim(),
+        customer,
+        address: document.getElementById('ebAddr').value.trim(),
+        code: document.getElementById('ebCode').value.trim(),
+        y: yRaw !== '' ? parseFloat(yRaw) : null,
+        x: xRaw !== '' ? parseFloat(xRaw) : null,
+        units: uRaw !== '' ? parseInt(uRaw, 10) : null,
+        ratePerSqm: rRaw !== '' ? parseFloat(rRaw) : null,
+        totalPrice,
+      };
+
+      const btn = document.getElementById('ebSaveBtn');
+      btn.disabled = true;
+      try {
+        const updated = await api.updateBill(b.id, payload);
+        Object.assign(b, updated || payload);
+        // Sync key fields back to linked order if present
+        if (b.orderId) {
+          const linkedOrder = inv.orders.find(o => o.id === b.orderId);
+          if (linkedOrder) {
+            const oPatch = {
+              type: payload.type,
+              date: payload.date,
+              customer: payload.customer,
+              address: payload.address,
+              code: payload.code,
+              y: payload.y,
+              x: payload.x,
+              units: payload.units,
+              ratePerSqm: payload.ratePerSqm,
+              totalPrice: payload.totalPrice,
+            };
+            if (linkedOrder.items && linkedOrder.items.length === 1) {
+              oPatch.items = [{
+                ...linkedOrder.items[0],
+                code: payload.code,
+                y: payload.y,
+                x: payload.x,
+                units: payload.units ?? linkedOrder.items[0].units,
+                ratePerSqm: payload.ratePerSqm ?? linkedOrder.items[0].ratePerSqm,
+                totalPrice: payload.totalPrice,
+              }];
+            }
+            try {
+              const uo = await api.updateOrder(linkedOrder.id, oPatch);
+              Object.assign(linkedOrder, uo || oPatch);
+            } catch (oErr) {
+              console.error('Failed to sync linked order:', oErr);
+            }
+          }
+        }
+        closeEditBillModal();
+        renderBills();
+        renderOrders();
+      } catch (err) {
+        showErr(err.message || 'Failed to update bill');
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     async function deleteBill(id) {
@@ -6846,8 +7457,8 @@
         addressCleaned = addressCleaned.replace(/^,\s*|,\s*$/g, '').trim();
       }
 
-      // Extract state code from GSTIN
-      const stateCode = order.gstin && order.gstin.trim().length >= 2 ? order.gstin.trim().substring(0, 2) : '00';
+      // Extract state code from GSTIN (optional — blank/dash when omitted)
+      const stateCode = order.gstin && order.gstin.trim().length >= 2 ? order.gstin.trim().substring(0, 2) : '-';
 
       // Build line items array — supports new multi-item orders and old single-item orders
       const billItems = (order.items && order.items.length) ? order.items : [{
@@ -8117,8 +8728,12 @@
 
         <!-- Existing client dropdown -->
         <div class="fg" id="qExistClientWrap" style="margin-bottom:10px">
+          <div class="fgrp">
+            <label class="flbl" for="qClientSearch">Search Client</label>
+            <input type="search" class="finp" id="qClientSearch" placeholder="Type name, city, or GSTIN..." oninput="_populateQClientDropdown(document.getElementById('qCategory')?.value || 'Roll')">
+          </div>
           <div class="fgrp fg1">
-            <label class="flbl">Select Client *</label>
+            <label class="flbl" for="qClientSel">Select Client *</label>
             <select class="fsel" id="qClientSel" onchange="onQClientSelect()">
               <option value="">-- Select Client --</option>
             </select>
@@ -8152,7 +8767,7 @@
           <div class="fgrp"><label class="flbl">Customer Name *</label><input class="finp" id="qCust" placeholder="Full name"></div>
           <div class="fgrp"><label class="flbl">Customer Address</label><input class="finp" id="qAddr" placeholder="Address"></div>
           <div class="fgrp"><label class="flbl">State</label><input class="finp" id="qState" placeholder="e.g. Maharashtra"></div>
-          <div class="fgrp"><label class="flbl">GSTIN No.</label><input class="finp" id="qGstin" placeholder="e.g. 27AAAAA0000A1Z5"></div>
+          <div class="fgrp"><label class="flbl">GSTIN No. (Optional)</label><input class="finp" id="qGstin" placeholder="Optional — leave blank if N/A"></div>
         </div>
 
         <!-- Divider -->
@@ -8172,7 +8787,11 @@
             </select>
           </div>
           <div class="fgrp">
-            <label class="flbl">Product *</label>
+            <label class="flbl" for="qProductSearch">Search Product</label>
+            <input type="search" class="finp" id="qProductSearch" placeholder="Name or HSN code..." oninput="_populateQProductDropdown()">
+          </div>
+          <div class="fgrp fg1">
+            <label class="flbl" for="qProductSel">Product *</label>
             <select class="fsel" id="qProductSel" onchange="onQProductChange()">
               <option value="">-- Select Product --</option>
             </select>
@@ -8343,6 +8962,179 @@
       <div class="modal-foot">
         <button type="button" class="btn-cancel" onclick="closeUsersModal()">Close</button>
       </div>
+    </div>
+  </div>
+
+  <!-- PRODUCT ADD / EDIT MODAL -->
+  <div class="overlay" id="productModal">
+    <div class="modal" style="max-width:480px">
+      <div class="modal-head">
+        <div>
+          <div class="modal-title" id="productModalTitle">Add Product</div>
+          <div class="modal-sub">Changes sync across inventory, orders, bills &amp; quotations</div>
+        </div>
+        <button type="button" class="modal-x" onclick="closeProductModal()">&times;</button>
+      </div>
+      <form id="productForm" onsubmit="saveProductModal(event)">
+        <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="fgrp">
+            <label class="flbl" for="prodName">Product Name *</label>
+            <input class="finp" id="prodName" type="text" placeholder="e.g. PTFE coated belt 10 mil" required>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div class="fgrp">
+              <label class="flbl" for="prodHsn">HSN Code</label>
+              <input class="finp" id="prodHsn" type="text" placeholder="e.g. 701969" autocorrect="off" autocapitalize="none" spellcheck="false">
+            </div>
+            <div class="fgrp">
+              <label class="flbl" for="prodCategory">Category *</label>
+              <select class="fsel" id="prodCategory">
+                <option value="Roll">Roll / Belt</option>
+                <option value="Felt">Felt</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+          <div class="err-box" id="productErr"></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn-cancel" onclick="closeProductModal()">Cancel</button>
+          <button type="submit" class="btn-confirm" id="productSaveBtn">Add Product</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- EDIT ORDER / INVOICE MODAL -->
+  <div class="overlay" id="editOrderModal">
+    <div class="modal modal-wide" style="max-width:780px">
+      <div class="modal-head">
+        <div>
+          <div class="modal-title">Edit Order / Invoice</div>
+          <div class="modal-sub" id="editOrderModalSub">All changes update the database and linked bill</div>
+        </div>
+        <button type="button" class="modal-x" onclick="closeEditOrderModal()">&times;</button>
+      </div>
+      <form id="editOrderForm" onsubmit="saveEditOrder(event)">
+        <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="fg">
+            <div class="fgrp"><label class="flbl" for="eoId">Order ID</label><input class="finp ro-field" id="eoId" readonly></div>
+            <div class="fgrp"><label class="flbl" for="eoDate">Date</label><input class="finp" id="eoDate" placeholder="DD/MM/YYYY"></div>
+            <div class="fgrp"><label class="flbl" for="eoCompany">Company</label>
+              <select class="fsel" id="eoCompany">
+                <option value="Bombino">Bombino</option>
+                <option value="TKB Impex">TKB Impex</option>
+              </select>
+            </div>
+            <div class="fgrp"><label class="flbl" for="eoType">Type</label>
+              <select class="fsel" id="eoType">
+                <option value="Roll">Roll</option>
+                <option value="Felt">Felt</option>
+              </select>
+            </div>
+            <div class="fgrp"><label class="flbl" for="eoStatus">Status</label>
+              <select class="fsel" id="eoStatus">
+                <option value="PENDING">PENDING</option>
+                <option value="APPROVED">APPROVED</option>
+                <option value="FULFILLED">FULFILLED</option>
+                <option value="REVERSED">REVERSED</option>
+              </select>
+            </div>
+          </div>
+          <div class="fg">
+            <div class="fgrp"><label class="flbl" for="eoCust">Customer Name *</label><input class="finp" id="eoCust" required></div>
+            <div class="fgrp"><label class="flbl" for="eoAddr">Address</label><input class="finp" id="eoAddr"></div>
+            <div class="fgrp"><label class="flbl" for="eoState">State</label><input class="finp" id="eoState"></div>
+            <div class="fgrp"><label class="flbl" for="eoGstin">GSTIN No. (Optional)</label><input class="finp" id="eoGstin" placeholder="Optional"></div>
+          </div>
+          <div class="fg">
+            <div class="fgrp"><label class="flbl" for="eoCode">Code / Felt Dimensions</label><input class="finp" id="eoCode"></div>
+            <div class="fgrp"><label class="flbl" for="eoY">Y (m)</label><input class="finp" id="eoY" type="number" step="0.01" min="0"></div>
+            <div class="fgrp"><label class="flbl" for="eoX">X (m)</label><input class="finp" id="eoX" type="number" step="0.01" min="0"></div>
+            <div class="fgrp"><label class="flbl" for="eoUnits">Units</label><input class="finp" id="eoUnits" type="number" step="1" min="0"></div>
+            <div class="fgrp"><label class="flbl" for="eoCorner">Corner</label>
+              <select class="fsel" id="eoCorner">
+                <option value="">&mdash;</option>
+                <option value="TL">TL</option>
+                <option value="TR">TR</option>
+                <option value="BL">BL</option>
+                <option value="BR">BR</option>
+              </select>
+            </div>
+            <div class="fgrp"><label class="flbl" for="eoTotal">Total Amount (&#8377;) *</label><input class="finp" id="eoTotal" type="number" step="0.01" min="0" required style="font-weight:700;"></div>
+          </div>
+          <div id="eoItemsWrap" style="border:1px solid var(--g200);border-radius:6px;padding:10px;">
+            <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--g700);margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;">
+              <span>Line Items</span>
+              <span style="font-weight:400;text-transform:none;color:var(--g500);">Edit amounts per item — total auto-updates (or override Total Amount above)</span>
+            </div>
+            <div class="tbl-scroll" tabindex="0" role="region" aria-label="Edit order line items">
+              <table style="width:100%;font-size:12px;border-collapse:collapse;">
+                <thead>
+                  <tr style="background:var(--g100);">
+                    <th style="padding:4px 6px;text-align:left;">Code / Dimensions</th>
+                    <th style="padding:4px 6px;width:70px;">Type</th>
+                    <th style="padding:4px 6px;width:75px;">Y (m)</th>
+                    <th style="padding:4px 6px;width:75px;">X (m)</th>
+                    <th style="padding:4px 6px;width:70px;">Units</th>
+                    <th style="padding:4px 6px;width:110px;">Amount (&#8377;)</th>
+                  </tr>
+                </thead>
+                <tbody id="eoItemsBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="err-box" id="editOrderErr"></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn-cancel" onclick="closeEditOrderModal()">Cancel</button>
+          <button type="submit" class="btn-confirm" id="eoSaveBtn">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- EDIT BILL MODAL -->
+  <div class="overlay" id="editBillModal">
+    <div class="modal" style="max-width:600px">
+      <div class="modal-head">
+        <div>
+          <div class="modal-title">Edit Bill</div>
+          <div class="modal-sub">Updates the bill and syncs key fields to the linked order</div>
+        </div>
+        <button type="button" class="modal-x" onclick="closeEditBillModal()">&times;</button>
+      </div>
+      <form id="editBillForm" onsubmit="saveEditBill(event)">
+        <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="fg">
+            <div class="fgrp"><label class="flbl" for="ebId">Bill ID</label><input class="finp ro-field" id="ebId" readonly></div>
+            <div class="fgrp"><label class="flbl" for="ebType">Type</label>
+              <select class="fsel" id="ebType">
+                <option value="Roll">Roll</option>
+                <option value="Felt">Felt</option>
+              </select>
+            </div>
+            <div class="fgrp"><label class="flbl" for="ebDate">Date</label><input class="finp" id="ebDate" placeholder="DD/MM/YYYY"></div>
+          </div>
+          <div class="fg">
+            <div class="fgrp"><label class="flbl" for="ebCust">Customer Name *</label><input class="finp" id="ebCust" required></div>
+            <div class="fgrp"><label class="flbl" for="ebAddr">Address</label><input class="finp" id="ebAddr"></div>
+          </div>
+          <div class="fg">
+            <div class="fgrp"><label class="flbl" for="ebCode">Roll Code / Felt Dimensions</label><input class="finp" id="ebCode"></div>
+            <div class="fgrp"><label class="flbl" for="ebY">Y (m)</label><input class="finp" id="ebY" type="number" step="0.01" min="0"></div>
+            <div class="fgrp"><label class="flbl" for="ebX">X (m)</label><input class="finp" id="ebX" type="number" step="0.01" min="0"></div>
+            <div class="fgrp"><label class="flbl" for="ebUnits">Units</label><input class="finp" id="ebUnits" type="number" step="1" min="0"></div>
+            <div class="fgrp"><label class="flbl" for="ebRate">Rate / m&#178;</label><input class="finp" id="ebRate" type="number" step="0.01" min="0"></div>
+            <div class="fgrp"><label class="flbl" for="ebTotal">Total Amount (&#8377;) *</label><input class="finp" id="ebTotal" type="number" step="0.01" min="0" required style="font-weight:700;"></div>
+          </div>
+          <div class="err-box" id="editBillErr"></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn-cancel" onclick="closeEditBillModal()">Cancel</button>
+          <button type="submit" class="btn-confirm" id="ebSaveBtn">Save Changes</button>
+        </div>
+      </form>
     </div>
   </div>
 

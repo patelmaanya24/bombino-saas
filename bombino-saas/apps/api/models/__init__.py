@@ -133,6 +133,18 @@ class Quotation(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
+class Product(Base):
+    __tablename__ = "products"
+
+    id = Column(String(64), primary_key=True, default=_new_id)
+    name = Column(String(255), nullable=False)
+    hsn = Column(String(40), nullable=True, default="")
+    category = Column(String(30), nullable=False, default="Roll")  # 'Roll' | 'Felt' | 'Other'
+    is_deleted = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
 class Notification(Base):
     __tablename__ = "notifications"
 

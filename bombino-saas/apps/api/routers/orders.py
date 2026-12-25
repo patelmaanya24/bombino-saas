@@ -95,6 +95,21 @@ async def update_order(order_id: str, request: Request, db: AsyncSession = Depen
         raise HTTPException(status_code=404, detail="Order not found")
 
     payload = await request.json()
+    if "type" in payload and payload["type"]:
+        order.type = payload["type"]
+    if "company" in payload and payload["company"]:
+        order.company = payload["company"]
+    if "customer" in payload:
+        clean_customer = str(payload["customer"] or "").strip()
+        if not clean_customer:
+            raise HTTPException(status_code=400, detail="Customer name cannot be empty")
+        order.customer = clean_customer
+    if "address" in payload:
+        order.address = payload["address"]
+    if "state" in payload:
+        order.state = payload["state"]
+    if "gstin" in payload:
+        order.gstin = payload["gstin"]
     if "status" in payload:
         order.status = payload["status"]
         if payload["status"] == "FULFILLED":
@@ -103,12 +118,31 @@ async def update_order(order_id: str, request: Request, db: AsyncSession = Depen
         order.reversed = bool(payload["reversed"])
     if "items" in payload:
         order.items = payload["items"]
+    if "rollId" in payload:
+        order.roll_id = payload["rollId"]
+    if "feltId" in payload:
+        order.felt_id = payload["feltId"]
+    if "code" in payload:
+        order.code = payload["code"]
+    if "y" in payload:
+        order.y = float(payload["y"]) if payload["y"] not in (None, "") else None
+    if "x" in payload:
+        order.x = float(payload["x"]) if payload["x"] not in (None, "") else None
+    if "corner" in payload:
+        order.corner = payload["corner"]
+    if "units" in payload:
+        order.units = int(payload["units"]) if payload["units"] not in (None, "") else None
+    if "ratePerSqm" in payload:
+        order.rate_per_sqm = float(payload["ratePerSqm"]) if payload["ratePerSqm"] not in (None, "") else None
     if "totalPrice" in payload:
-        order.total_price = float(payload["totalPrice"])
-    if "customer" in payload:
-        order.customer = payload["customer"]
-    if "address" in payload:
-        order.address = payload["address"]
+        tp = float(payload["totalPrice"] or 0)
+        if tp < 0:
+            raise HTTPException(status_code=400, detail="Total price cannot be negative")
+        order.total_price = tp
+    if "productId" in payload:
+        order.product_id = payload["productId"]
+    if "date" in payload:
+        order.date = payload["date"]
 
     extra = dict(order.extra_data or {})
     for k, v in payload.items():

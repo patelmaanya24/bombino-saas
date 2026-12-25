@@ -9,7 +9,7 @@ from sqlalchemy import text
 
 from config import settings
 from database import get_db
-from routers import rolls, felts, cuts, orders, bills, clients, quotations, notifications, users
+from routers import rolls, felts, cuts, orders, bills, clients, quotations, notifications, users, products
 
 logger = logging.getLogger("bombino.api")
 
@@ -64,6 +64,7 @@ app.include_router(clients.router,       prefix=f"{settings.API_V1_STR}/clients"
 app.include_router(quotations.router,    prefix=f"{settings.API_V1_STR}/quotations",    tags=["quotations"])
 app.include_router(notifications.router, prefix=f"{settings.API_V1_STR}/notifications", tags=["notifications"])
 app.include_router(users.router,         prefix=f"{settings.API_V1_STR}/users",         tags=["users"])
+app.include_router(products.router,      prefix=f"{settings.API_V1_STR}/products",      tags=["products"])
 
 
 _STATE_SQL = text("""
@@ -118,6 +119,12 @@ SELECT json_build_object(
         SELECT json_agg(row_to_json(t)) FROM (
             SELECT id, for_role AS "forRole", title, body, read, timestamp
             FROM notifications ORDER BY created_at DESC
+        ) t
+    ), '[]'::json),
+    'products', COALESCE((
+        SELECT json_agg(row_to_json(t)) FROM (
+            SELECT id, name, hsn, category
+            FROM products WHERE is_deleted = false ORDER BY created_at ASC, id ASC
         ) t
     ), '[]'::json)
 )
@@ -195,24 +202,27 @@ _SYNC_TOKEN_SQL = text("""
 SELECT md5(
     COALESCE((SELECT MAX(updated_at)::text || ':' || COUNT(*) FILTER (WHERE is_deleted = false) FROM rolls), '') || '|' ||
     COALESCE((SELECT MAX(updated_at)::text || ':' || COUNT(*) FILTER (WHERE is_deleted = false) FROM felts), '') || '|' ||
-    COALESCE((SELECT COUNT(*)::text || ':' || COALESCE(SUM(hashtext(id || status || reversed::text || COALESCE(extra_data::text, ''))), 0)::text FROM orders), '') || '|' ||
-    COALESCE((SELECT COUNT(*)::text || ':' || COALESCE(MAX(created_at)::text, '') FROM bills), '') || '|' ||
-    COALESCE((SELECT COUNT(*)::text || ':' || COALESCE(SUM(hashtext(id || COALESCE(extra_data::text, ''))), 0)::text FROM quotations), '') || '|' ||
+    COALESCE((SELECT COUNT(*)::text || ':' || COALESCE(SUM(hashtext(id || status || reversed::text || total_price::text || customer || COALESCE(gstin, '') || COALESCE(extra_data::text, ''))), 0)::text FROM orders), '') || '|' ||
+    COALESCE((SELECT COUNT(*)::text || ':' || COALESCE(SUM(hashtext(id || customer || total_price::text || COALESCE(code, '') || COALESCE(date, ''))), 0)::text FROM bills), '') || '|' ||
+    COALESCE((SELECT COUNT(*)::text || ':' || COALESCE(SUM(hashtext(id || total_price::text || COALESCE(extra_data::text, ''))), 0)::text FROM quotations), '') || '|' ||
     COALESCE((SELECT COUNT(*) FILTER (WHERE is_deleted = false)::text || ':' || COALESCE(SUM(hashtext(id || name || COALESCE(product_rates::text, ''))), 0)::text FROM clients), '') || '|' ||
     COALESCE((SELECT COUNT(*)::text || ':' || COUNT(*) FILTER (WHERE read = true)::text FROM notifications), '') || '|' ||
-    COALESCE((SELECT COUNT(*) FILTER (WHERE is_active = true)::text || ':' || COALESCE(SUM(hashtext(id || name || role)), 0)::text FROM users), '')
+    COALESCE((SELECT COUNT(*) FILTER (WHERE is_active = true)::text || ':' || COALESCE(SUM(hashtext(id || name || role)), 0)::text FROM users), '') || '|' ||
+    COALESCE((SELECT COUNT(*) FILTER (WHERE is_deleted = false)::text || ':' || COALESCE(SUM(hashtext(id || name || COALESCE(hsn, '') || category)), 0)::text FROM products), '')
 )
 """)
 
 
 @app.get(f"{settings.API_V1_STR}/sync-token", summary="Lightweight change token for smart polling")
 async def get_sync_token(db: AsyncSession = Depends(get_db)):
+    await products.ensure_products_table_and_seed(db)
     token = (await db.execute(_SYNC_TOKEN_SQL)).scalar_one()
     return {"token": token}
 
 
 @app.get(f"{settings.API_V1_STR}/state", summary="Bootstrap full inventory state")
 async def get_full_state(db: AsyncSession = Depends(get_db)):
+    await products.ensure_products_table_and_seed(db)
     payload = (await db.execute(_STATE_SQL)).scalar_one()
     raw_clients = payload.get("clients") or []
     return {
@@ -226,13 +236,22 @@ async def get_full_state(db: AsyncSession = Depends(get_db)):
             "felts": [_normalize_client_row(c) for c in raw_clients if c.get("client_type") == "felt"],
         },
         "notifications": payload.get("notifications") or [],
+        "products": payload.get("products") or [],
     }
 
 
 @app.get("/health")
 @app.get(f"{settings.API_V1_STR}/health")
-def health_check():
-    return {"status": "ok", "version": settings.VERSION}
+async def health_check(db: AsyncSession = Depends(get_db)):
+    try:
+        await db.execute(text("SELECT 1"))
+        return {"status": "ok", "db": "ok", "version": settings.VERSION}
+    except Exception as exc:
+        logger.error("Health check failed: %s", exc)
+        return JSONResponse(
+            status_code=503,
+            content={"status": "error", "db": "unreachable", "version": settings.VERSION},
+        )
 
 
 _BOMBINO_DIR = Path(__file__).resolve().parents[2]
