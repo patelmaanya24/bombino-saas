@@ -1093,7 +1093,7 @@
     }
 
     .cut-rec.reversed {
-      border-left-color: #eab308;
+      border-left-color: #16a34a;
     }
 
     .cut-rec:hover,
@@ -3014,12 +3014,12 @@
       <div class="modal-head">
         <div>
           <div class="modal-title" style="color:var(--yellow)">&#8617; Reverse Belt Order</div>
-          <div class="modal-sub">Mark this order reversed &mdash; cuts stay on roll, highlighted yellow</div>
+          <div class="modal-sub">Choose whether the cut was already made from the roll</div>
         </div>
         <button class="modal-x" onclick="closeRollReversalModal()">&#215;</button>
       </div>
       <div class="modal-body">
-        <div class="info-box" style="margin-bottom:16px;line-height:1.9">
+        <div class="info-box" style="margin-bottom:14px;line-height:1.9">
           <div style="display:grid;grid-template-columns:110px 1fr;gap:2px 8px;font-size:12px">
             <span style="color:var(--g500);font-weight:700;letter-spacing:.08em;text-transform:uppercase">Order
               ID</span>
@@ -3034,13 +3034,24 @@
             <span id="rrAmount" style="font-weight:600;color:var(--red)"></span>
           </div>
         </div>
+        <fieldset style="border:1px solid var(--g300);border-radius:6px;padding:10px 12px;margin-bottom:12px;">
+          <legend style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--g700);padding:0 6px;">Was the cut made from the roll?</legend>
+          <label style="display:flex;align-items:flex-start;gap:8px;padding:8px;border-radius:6px;cursor:pointer;background:#f0fdf4;border:1px solid #bbf7d0;margin-bottom:8px;font-size:12.5px;line-height:1.45;">
+            <input type="radio" name="rrCutOption" id="rrOptCutMade" value="cut_made" checked style="margin-top:2px;">
+            <span><strong style="color:#15803d;">1. Cut has been made from the roll</strong><br>
+              <span style="color:#166534;font-size:11.5px;">Keeps the cut in place in exact order, highlights it in <strong style="color:#15803d;">green</strong>, and writes <strong>REVERSED</strong> inside the cut.</span>
+            </span>
+          </label>
+          <label style="display:flex;align-items:flex-start;gap:8px;padding:8px;border-radius:6px;cursor:pointer;background:#f8fafc;border:1px solid #cbd5e1;font-size:12.5px;line-height:1.45;">
+            <input type="radio" name="rrCutOption" id="rrOptCutNotMade" value="cut_not_made" style="margin-top:2px;">
+            <span><strong style="color:var(--g900);">2. Cut has NOT been made</strong><br>
+              <span style="color:var(--g600);font-size:11.5px;">Removes this cut so the master roll goes back to exactly how it was earlier (unchanged).</span>
+            </span>
+          </label>
+        </fieldset>
         <div
-          style="background:#fff8e1;border:1px solid #ffe082;padding:10px 14px;font-size:12px;color:#795548;line-height:1.6">
-          <strong>&#9888; This action will:</strong><br>
-          &bull; Mark cuts on the parent roll as <strong style="color:#b8860b">REVERSED</strong> (highlighted yellow in
-          visualizer)<br>
-          &bull; Delete the associated bill<br>
-          &bull; Mark this order as <strong>REVERSED</strong> (kept for audit)
+          style="background:#fff8e1;border:1px solid #ffe082;padding:8px 12px;font-size:11.5px;color:#795548;line-height:1.5">
+          <strong>In both options:</strong> the linked bill is deleted and this order is marked <strong>REVERSED</strong> for audit.
         </div>
         <div class="err-box" id="rrErr"></div>
       </div>
@@ -3220,6 +3231,10 @@
           <div class="fgrp fg1" id="oInfoWrap" style="display:none">
             <div class="info-box" id="oInfoText"></div>
           </div>
+          <div class="fgrp fg1" style="grid-column:1 / -1;">
+            <label class="flbl" for="oItemDesc">Description <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--g500)">(editable — prints on invoice &amp; challan)</span></label>
+            <textarea class="finp" id="oItemDesc" rows="2" placeholder="Auto-filled from selected item — edit freely" oninput="this.dataset.touched='1'" style="font-size:12px;resize:vertical;"></textarea>
+          </div>
         </div>
 
         <!-- Roll-only: dimensions + visualizer -->
@@ -3317,7 +3332,7 @@
             <span class="viz-legend-item"><span class="viz-legend-swatch" style="border:1.5px solid #ff4d4d;background:transparent"></span>Original</span>
             <span class="viz-legend-item"><span class="viz-legend-swatch" style="border:1.5px solid #4ade80;background:transparent"></span>Remaining</span>
             <span class="viz-legend-item"><span class="viz-legend-swatch" style="background:rgba(204,0,0,0.4);border:1px solid #cc0000"></span>Existing Cut</span>
-            <span class="viz-legend-item"><span class="viz-legend-swatch" style="background:rgba(234,179,8,0.4);border:1px solid #b8860b"></span>Reversed</span>
+            <span class="viz-legend-item"><span class="viz-legend-swatch" style="background:rgba(34,197,94,0.4);border:1px solid #15803d"></span>Reversed</span>
           </div>
         </div>
         <div class="viz-ctrl">
@@ -4229,11 +4244,14 @@
             : grp.filter(f => (f.units || 0) > 0).length;
           const soldCount = grp.length - inStockCount;
           const co = grp[0].company || '';
+          const totalPieces = isRollType
+            ? grp.length
+            : grp.reduce((s, f) => s + (Number(f.units) || 0), 0);
           const headerRow = `<tr class="lot-header-row">
             <td colspan="${colspan}" style="padding:8px 20px;">
               <span style="font-size:13px;font-weight:800;letter-spacing:.1em">LOT: ${lotKey}</span>
               &nbsp;&mdash;&nbsp;
-              <span style="font-size:11px;font-weight:600;color:var(--g600)">${grp.length} piece(s) &nbsp;|&nbsp; ${co}</span>
+              <span style="font-size:11px;font-weight:600;color:var(--g600)">${totalPieces} piece(s) &nbsp;|&nbsp; ${co}</span>
               &nbsp;
               <span class="pi-pill in-stock" style="margin-left:8px">${inStockCount} in stock</span>
               ${soldCount > 0 ? `<span class="pi-pill sold-out" style="margin-left:4px">${soldCount} sold</span>` : ''}
@@ -4463,7 +4481,7 @@
       if (view === 'lot') {
         b.innerHTML = _makeGroupRows(felts,
           f => f.lotCode || '(no lot)',
-          (key, items) => `LOT: ${key} &nbsp;&mdash;&nbsp; ${items.length} piece(s)`,
+          (key, items) => `LOT: ${key} &nbsp;&mdash;&nbsp; ${items.reduce((s, f) => s + (Number(f.units) || 0), 0)} piece(s)`,
           rowFn, COLS);
       } else if (view === 'product') {
         b.innerHTML = _makeGroupRows(felts,
@@ -4633,16 +4651,21 @@
         tbody.innerHTML = '';
       } else {
         wrap.style.display = '';
-        tbody.innerHTML = items.map((it, idx) => `
+        tbody.innerHTML = items.map((it, idx) => {
+          const itInv = it.itemId ? (it.type === 'Roll' ? inv.rolls.find(r => r.id === it.itemId) : inv.felts.find(f => f.id === it.itemId)) : null;
+          const prod = (itInv && itInv.productId) ? getProductById(itInv.productId) : (it.prodId ? getProductById(it.prodId) : null);
+          const defDesc = it.description || (prod ? prod.name.toUpperCase() : (it.code || ''));
+          return `
           <tr data-eo-idx="${idx}" style="border-top:1px solid var(--g200);">
             <td style="padding:4px;"><input class="finp eo-it-code" style="font-size:12px;padding:4px 6px;" value="${_escHtml(it.code || '')}"></td>
+            <td style="padding:4px;"><textarea class="finp eo-it-desc" rows="2" style="font-size:11.5px;padding:4px 6px;min-width:190px;resize:vertical;">${_escHtml(defDesc)}</textarea></td>
             <td style="padding:4px;"><select class="fsel eo-it-type" style="font-size:11px;padding:4px;"><option value="Roll" ${it.type !== 'Felt' ? 'selected' : ''}>Roll</option><option value="Felt" ${it.type === 'Felt' ? 'selected' : ''}>Felt</option></select></td>
             <td style="padding:4px;"><input class="finp eo-it-y" type="number" step="0.01" min="0" style="font-size:12px;padding:4px 6px;" value="${it.y != null ? it.y : ''}"></td>
             <td style="padding:4px;"><input class="finp eo-it-x" type="number" step="0.01" min="0" style="font-size:12px;padding:4px 6px;" value="${it.x != null ? it.x : ''}"></td>
             <td style="padding:4px;"><input class="finp eo-it-units" type="number" step="1" min="0" style="font-size:12px;padding:4px 6px;" value="${it.units != null ? it.units : 1}"></td>
             <td style="padding:4px;"><input class="finp eo-it-total" type="number" step="0.01" min="0" oninput="recalcEditOrderTotal()" style="font-size:12px;padding:4px 6px;font-weight:700;" value="${Number(it.totalPrice || 0).toFixed(2)}"></td>
-          </tr>
-        `).join('');
+          </tr>`;
+        }).join('');
       }
       document.getElementById('editOrderModal').classList.add('open');
     }
@@ -4680,6 +4703,7 @@
         updatedItems = Array.from(rowEls).map((tr, i) => {
           const base = { ...(origItems[i] || {}) };
           const code = tr.querySelector('.eo-it-code').value.trim();
+          const desc = (tr.querySelector('.eo-it-desc')?.value || '').trim();
           const type = tr.querySelector('.eo-it-type').value;
           const yRaw = tr.querySelector('.eo-it-y').value;
           const xRaw = tr.querySelector('.eo-it-x').value;
@@ -4692,6 +4716,7 @@
           return {
             ...base,
             code,
+            description: desc,
             type,
             y,
             x,
@@ -5555,7 +5580,9 @@
         totalPrice = parseFloat(document.getElementById('oPrice').value) || 0;
         if (totalPrice < 0) return showErr('Total rate cannot be negative.');
         ratePerSqm = area > 0 ? totalPrice / area : 0;
-        pendingOrderItems.push({ type: 'Roll', itemId, code: roll.code, y, x, corner: oSelectedCorner, ratePerSqm, totalPrice, company: roll.company });
+        const oDescEl = document.getElementById('oItemDesc');
+        const customDesc = oDescEl ? oDescEl.value.trim() : '';
+        pendingOrderItems.push({ type: 'Roll', itemId, code: roll.code, y, x, corner: oSelectedCorner, ratePerSqm, totalPrice, company: roll.company, ...(customDesc ? { description: customDesc } : {}) });
         onBillCompanyChange(); // refresh mismatch warning
       } else {
         const felt = inv.felts.find(f => f.id === itemId);
@@ -5564,7 +5591,9 @@
         const stagedUnits = pendingOrderItems.filter(it => it.type === 'Felt' && it.itemId === itemId).reduce((s, it) => s + it.units, 0);
         if (units + stagedUnits > felt.units) return showErr(`Not enough units. Have ${felt.units}, staged ${stagedUnits}, requesting ${units}.`);
         totalPrice = parseFloat(document.getElementById('oPrice').value) || 0;
-        pendingOrderItems.push({ type: 'Felt', itemId, code: felt.code, units, totalPrice, company: felt.company });
+        const oDescElF = document.getElementById('oItemDesc');
+        const customDescF = oDescElF ? oDescElF.value.trim() : '';
+        pendingOrderItems.push({ type: 'Felt', itemId, code: felt.code, units, totalPrice, company: felt.company, ...(customDescF ? { description: customDescF } : {}) });
         onBillCompanyChange(); // refresh mismatch warning
       }
 
@@ -5574,6 +5603,8 @@
       document.getElementById('oX').value = '0';
       document.getElementById('oUnits').value = '1';
       document.getElementById('oPrice').value = '0';
+      const _od = document.getElementById('oItemDesc');
+      if (_od) { _od.value = ''; delete _od.dataset.touched; }
       document.getElementById('oInfoWrap').style.display = 'none';
       document.getElementById('oRateInfoWrap').style.display = 'none';
       oPreviewCut = null;
@@ -5856,12 +5887,22 @@
         const rem = getRemY(roll);
         document.getElementById('oInfoText').textContent = `Total: ${roll.y}m \u00d7 ${roll.x}m  |  Remaining: ${rem.toFixed(2)}m \u00d7 ${roll.x}m  |  Cuts: ${(roll.cuts || []).length}`;
         iw.style.display = '';
+        const od = document.getElementById('oItemDesc');
+        if (od && !od.dataset.touched) {
+          const prod = roll.productId ? getProductById(roll.productId) : null;
+          od.value = prod ? prod.name.toUpperCase() : (roll.code || '');
+        }
         oRefreshTotal();
         oDrawViz();
       } else {
         const felt = inv.felts.find(f => f.id === id);
         document.getElementById('oInfoText').textContent = `Available units: ${felt.units}`;
         iw.style.display = '';
+        const od = document.getElementById('oItemDesc');
+        if (od && !od.dataset.touched) {
+          const prod = felt.productId ? getProductById(felt.productId) : null;
+          od.value = prod ? prod.name.toUpperCase() : (felt.code || '');
+        }
       }
     }
 
@@ -6147,7 +6188,7 @@
       return cuts.map((c, idx) => {
         const revCls = c.reversed ? ' reversed' : '';
         const revBadge = c.reversed
-          ? '<span style="font-size:9px;padding:1px 5px;background:rgba(234,179,8,0.18);color:#eab308;border:1px solid #b8860b;letter-spacing:.05em;">REVERSED</span>'
+          ? '<span style="font-size:9px;padding:1px 5px;background:rgba(34,197,94,0.18);color:#16a34a;border:1px solid #15803d;letter-spacing:.05em;font-weight:700;">REVERSED</span>'
           : '';
         const cornerTag = c.corner ? ` &middot; ${_escHtml(c.corner)}` : '';
         return `<div class="cut-rec${revCls}" data-cut-idx="${idx}" onmouseenter="_setVizHoverIdx('${canvasId}', ${idx}, ${redrawName})" onmouseleave="_setVizHoverIdx('${canvasId}', null, ${redrawName})">
@@ -6198,7 +6239,7 @@
         }
         const tip = _getVizTooltip();
         if (hit) {
-          const revHtml = hit.isReversed ? ' <span style="color:#eab308;font-weight:700;">[REVERSED]</span>' : '';
+          const revHtml = hit.isReversed ? ' <span style="color:#4ade80;font-weight:700;">[REVERSED]</span>' : '';
           tip.innerHTML = `
             <div style="font-family:'Courier Prime',monospace;font-weight:700;color:#fff;margin-bottom:3px;">Cut #${hit.idx + 1} &middot; ${_fmtVizDim(hit.dimsY)}m &times; ${_fmtVizDim(hit.dimsX)}m${revHtml}</div>
             <div style="color:#d4d4d4;">Customer: <strong style="color:#fff;">${_escHtml(hit.cut.customer || '\u2014')}</strong></div>
@@ -6310,11 +6351,11 @@
           const isReversed = !!cut.reversed;
           const isHovered = canvas._hoveredCutIdx === idx;
           const fill = isReversed
-            ? (isHovered ? 'rgba(217,119,6,0.30)' : 'rgba(234,179,8,0.20)')
+            ? (isHovered ? 'rgba(22,163,74,0.34)' : 'rgba(34,197,94,0.22)')
             : (isHovered ? 'rgba(204,0,0,0.28)' : 'rgba(204,0,0,0.15)');
-          const stroke = isReversed ? '#b8860b' : '#cc0000';
-          const primaryText = isReversed ? '#854d0e' : '#990000';
-          const secondaryText = isReversed ? '#3f2e05' : '#1f2937';
+          const stroke = isReversed ? '#15803d' : '#cc0000';
+          const primaryText = isReversed ? '#14532d' : '#990000';
+          const secondaryText = isReversed ? '#14532d' : '#1f2937';
 
           ctx.fillStyle = fill;
           ctx.fillRect(cx, cy, cw, ch);
@@ -6335,24 +6376,32 @@
               { text: dimLabel, bold: true, size: 10, color: primaryText },
               { text: custText, bold: true, size: 9.5, color: secondaryText },
               ...(dateText ? [{ text: dateText, bold: false, size: 9, color: secondaryText }] : []),
-              { text: 'REVERSED', bold: true, size: 8.5, color: primaryText }
+              { text: 'REVERSED', bold: true, size: 9, color: primaryText }
             ];
           } else if (ch >= 42 && cw >= 40) {
-            lines = [
-              { text: isReversed ? `${dimLabel} REV` : dimLabel, bold: true, size: 10, color: primaryText },
-              { text: custText, bold: true, size: 9.5, color: secondaryText },
-              ...(dateText ? [{ text: dateText, bold: false, size: 9, color: secondaryText }] : [])
-            ];
+            lines = isReversed
+              ? [
+                  { text: dimLabel, bold: true, size: 9.5, color: primaryText },
+                  { text: 'REVERSED', bold: true, size: 9, color: primaryText },
+                  ...(custText !== '\u2014' ? [{ text: custText, bold: false, size: 8.5, color: secondaryText }] : [])
+                ]
+              : [
+                  { text: dimLabel, bold: true, size: 10, color: primaryText },
+                  { text: custText, bold: true, size: 9.5, color: secondaryText },
+                  ...(dateText ? [{ text: dateText, bold: false, size: 9, color: secondaryText }] : [])
+                ];
           } else if (ch >= 26 && cw >= 36) {
-            const sub = dateText ? `${custText} \u00b7 ${dateText}` : custText;
+            const sub = isReversed ? 'REVERSED' : (dateText ? `${custText} \u00b7 ${dateText}` : custText);
             lines = [
-              { text: isReversed ? `${dimLabel} REV` : dimLabel, bold: true, size: 9.5, color: primaryText },
-              { text: sub, bold: false, size: 8.5, color: secondaryText }
+              { text: dimLabel, bold: true, size: 9.5, color: primaryText },
+              { text: sub, bold: isReversed, size: 8.5, color: isReversed ? primaryText : secondaryText }
             ];
           } else if (ch >= 13 && cw >= 24) {
-            const oneLine = cw >= 140 && custText !== '\u2014'
-              ? `${dimLabel} \u00b7 ${custText}${dateText ? ' \u00b7 ' + dateText : ''}`
-              : (isReversed && cw >= 95 ? `${dimLabel} REV` : dimLabel);
+            const oneLine = isReversed
+              ? (cw >= 115 ? `${dimLabel} \u00b7 REVERSED` : 'REVERSED')
+              : (cw >= 140 && custText !== '\u2014'
+                  ? `${dimLabel} \u00b7 ${custText}${dateText ? ' \u00b7 ' + dateText : ''}`
+                  : dimLabel);
             lines = [{ text: oneLine, bold: true, size: 9, color: primaryText }];
           }
 
@@ -6715,6 +6764,11 @@
       const isExisting = document.getElementById('qClientExisting')?.checked;
       const clientId = document.getElementById('qClientSel')?.value;
       const prodId = document.getElementById('qProductSel')?.value;
+      const qd = document.getElementById('qItemDesc');
+      if (qd && !qd.dataset.touched && prodId) {
+        const prodObj = getProductById(prodId);
+        if (prodObj) qd.value = prodObj.name.toUpperCase();
+      }
       if (isExisting && clientId && prodId) {
         const customRate = getClientProductRate(isRollCat ? 'Roll' : 'Felt', clientId, prodId);
         if (customRate !== null) {
@@ -6772,14 +6826,16 @@
         if (rate <= 0) return showErr('Enter rate per m\u00b2.');
         ratePerSqm = rate;
         totalPrice = y * x * rate;
-        pendingQuotItems.push({ type: cat, itemId: null, prodId, code, hsn, y, x, corner: 'TL', ratePerSqm, totalPrice, company });
+        const qCustomDesc = (document.getElementById('qItemDesc')?.value || '').trim();
+        pendingQuotItems.push({ type: cat, itemId: null, prodId, code, hsn, y, x, corner: 'TL', ratePerSqm, totalPrice, company, ...(qCustomDesc ? { description: qCustomDesc } : {}) });
       } else {
         const units = parseInt(document.getElementById('qUnits').value) || 1;
         const price = parseFloat(document.getElementById('qPrice').value) || 0;
         if (units <= 0) return showErr('Enter units.');
         if (price <= 0) return showErr('Enter total price.');
         totalPrice = price;
-        pendingQuotItems.push({ type: cat, itemId: null, prodId, code, hsn, units, totalPrice, company });
+        const qCustomDescF = (document.getElementById('qItemDesc')?.value || '').trim();
+        pendingQuotItems.push({ type: cat, itemId: null, prodId, code, hsn, units, totalPrice, company, ...(qCustomDescF ? { description: qCustomDescF } : {}) });
       }
 
       document.getElementById('qCategory').value = '';
@@ -6788,6 +6844,8 @@
       document.getElementById('qX').value = '0';
       document.getElementById('qUnits').value = '1';
       document.getElementById('qPrice').value = '0';
+      const _qdReset = document.getElementById('qItemDesc');
+      if (_qdReset) { _qdReset.value = ''; delete _qdReset.dataset.touched; }
       document.getElementById('qInfoWrap').style.display = 'none';
       document.getElementById('qRateInfoWrap').style.display = 'none';
       document.getElementById('qRollSection').style.display = 'block';
@@ -6884,6 +6942,7 @@
           <td class="dim-mono"><strong>&#8377;${(q.totalPrice || 0).toFixed(2)}</strong></td>
           <td style="font-size:11px;color:#777">${_escHtml(q.date || '')}</td>
           <td style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn-eye" style="padding:4px 8px;font-size:11px;border:1px solid var(--g300);border-radius:4px;" onclick="openEditQuotModal('${_escHtml(q.id)}')" title="Edit Quotation Description &amp; Items">&#9998; Edit</button>
             <button class="btn-outline" style="padding:4px 10px;font-size:11px" onclick="redownloadQuotation('${q.id}')">&#128196; PDF</button>
             <button class="btn-danger" onclick="deleteQuotation('${q.id}')">&#128465;</button>
           </td>
@@ -6931,6 +6990,70 @@
         renderQuotations();
         showApiError('Failed to delete quotation: ' + err.message);
         alert('Failed to delete quotation: ' + err.message);
+      }
+    }
+
+    let _editQuotId = null;
+    function openEditQuotModal(id) {
+      const q = (inv.quotations || []).find(x => String(x.id) === String(id));
+      if (!q) return;
+      _editQuotId = q.id;
+      document.getElementById('eqId').value = q.id;
+      document.getElementById('eqCust').value = q.customer || '';
+      document.getElementById('eqGstin').value = q.gstin || '';
+      document.getElementById('eqErr').style.display = 'none';
+      const tbody = document.getElementById('eqItemsBody');
+      const items = q.items || [];
+      tbody.innerHTML = items.map((it, idx) => {
+        const prod = it.prodId ? getProductById(it.prodId) : null;
+        const defDesc = it.description || (prod ? prod.name.toUpperCase() : (it.code || ''));
+        return `<tr data-eq-idx="${idx}" style="border-top:1px solid var(--g200);">
+          <td style="padding:4px;font-size:11px;color:var(--g500);">${idx + 1}</td>
+          <td style="padding:4px;"><textarea class="finp eq-it-desc" rows="2" style="font-size:12px;padding:4px 6px;min-width:240px;resize:vertical;">${_escHtml(defDesc)}</textarea></td>
+          <td style="padding:4px;"><input class="finp eq-it-total" type="number" step="0.01" min="0" style="font-size:12px;padding:4px 6px;font-weight:700;width:110px;" value="${Number(it.totalPrice || 0).toFixed(2)}"></td>
+        </tr>`;
+      }).join('');
+      document.getElementById('editQuotModal').classList.add('open');
+    }
+
+    function closeEditQuotModal() {
+      document.getElementById('editQuotModal').classList.remove('open');
+      _editQuotId = null;
+    }
+
+    async function saveEditQuot(e) {
+      if (e) e.preventDefault();
+      const q = (inv.quotations || []).find(x => String(x.id) === String(_editQuotId));
+      if (!q) return;
+      const errEl = document.getElementById('eqErr');
+      const showErr = m => { errEl.textContent = m; errEl.style.display = 'block'; };
+      errEl.style.display = 'none';
+
+      const customer = document.getElementById('eqCust').value.trim();
+      if (!customer) return showErr('Customer name is required.');
+      const gstin = document.getElementById('eqGstin').value.trim();
+
+      const origItems = q.items || [];
+      const rowEls = document.querySelectorAll('#eqItemsBody tr');
+      const updatedItems = Array.from(rowEls).map((tr, i) => {
+        const base = { ...(origItems[i] || {}) };
+        const desc = (tr.querySelector('.eq-it-desc')?.value || '').trim();
+        const totalPrice = parseFloat(tr.querySelector('.eq-it-total')?.value) || 0;
+        return { ...base, description: desc, totalPrice };
+      });
+      const totalPrice = updatedItems.reduce((s, it) => s + (it.totalPrice || 0), 0);
+
+      const btn = document.getElementById('eqSaveBtn');
+      btn.disabled = true;
+      try {
+        const updated = await api.updateQuotation(q.id, { customer, gstin, items: updatedItems, totalPrice });
+        Object.assign(q, updated || { customer, gstin, items: updatedItems, totalPrice });
+        closeEditQuotModal();
+        renderQuotations();
+      } catch (err) {
+        showErr(err.message || 'Failed to update quotation');
+      } finally {
+        btn.disabled = false;
       }
     }
 
@@ -7172,6 +7295,8 @@
       document.getElementById('rrCode').textContent = o.code;
       document.getElementById('rrAmount').textContent = '\u20b9' + (o.totalPrice || 0).toFixed(2);
       document.getElementById('rrErr').style.display = 'none';
+      const optMade = document.getElementById('rrOptCutMade');
+      if (optMade) optMade.checked = true;
       document.getElementById('rollReversalModal').classList.add('open');
     }
     function closeRollReversalModal() {
@@ -7193,7 +7318,10 @@
       if (o.type !== 'Roll') return showErr('Only Roll orders can be reversed here.');
       if (o.status !== 'FULFILLED') return showErr('Only FULFILLED orders can be reversed.');
 
-      // Tag each cut in the order as reversed on the parent roll(s)
+      const reversalType = document.querySelector('input[name="rrCutOption"]:checked')?.value || 'cut_made';
+      const cutRemoved = reversalType === 'cut_not_made';
+
+      // Match cuts for this order on the parent roll(s): prefer orderId match, fallback to y/x match
       const billItems = (o.items && o.items.length) ? o.items : [{
         itemId: o.rollId, y: o.y, x: o.x, units: o.units || 1, corner: o.corner
       }];
@@ -7202,29 +7330,62 @@
         const roll = inv.rolls.find(r => r.id === item.itemId);
         if (!roll) return;
         const draftCuts = rollUpdates.get(roll) || (roll.cuts || []).map(c => ({ ...c }));
-        let marked = 0;
         const needed = item.units || 1;
-        draftCuts.forEach(cut => {
-          if (marked < needed && !cut.reversed &&
-            Math.abs(cut.y - item.y) < 0.001 && Math.abs(cut.x - item.x) < 0.001) {
-            cut.reversed = true;
-            cut.reversedOrderId = o.id;
-            marked++;
-            rollUpdates.set(roll, draftCuts);
+        let matchedIndices = [];
+        // First pass: exact orderId match (when available)
+        draftCuts.forEach((cut, idx) => {
+          if (matchedIndices.length < needed && !cut.reversed && cut.orderId === o.id &&
+              Math.abs(cut.y - item.y) < 0.001 && Math.abs(cut.x - item.x) < 0.001) {
+            matchedIndices.push(idx);
           }
         });
+        // Second pass: dimension match fallback for legacy cuts without orderId
+        if (matchedIndices.length < needed) {
+          draftCuts.forEach((cut, idx) => {
+            if (matchedIndices.length < needed && !cut.reversed && !matchedIndices.includes(idx) &&
+                Math.abs(cut.y - item.y) < 0.001 && Math.abs(cut.x - item.x) < 0.001) {
+              matchedIndices.push(idx);
+            }
+          });
+        }
+        if (!matchedIndices.length) return;
+
+        if (cutRemoved) {
+          // Option 2: Cut was NOT made — remove cut(s) so master roll returns to its previous unchanged state
+          const idxSet = new Set(matchedIndices);
+          const nextCuts = draftCuts.filter((_, idx) => !idxSet.has(idx));
+          rollUpdates.set(roll, nextCuts);
+        } else {
+          // Option 1: Cut HAS been made — keep cut in exact chronological order, mark reversed (shown green + "REVERSED")
+          matchedIndices.forEach(idx => {
+            draftCuts[idx].reversed = true;
+            draftCuts[idx].reversedOrderId = o.id;
+          });
+          rollUpdates.set(roll, draftCuts);
+        }
       });
 
       const reversedAt = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
       const prevStatus = o.status;
       const prevReversedAt = o.reversedAt;
       const prevBills = inv.bills.filter(b => b.orderId === o.id);
-      const rollSnapshots = Array.from(rollUpdates.keys()).map(r => ({ r, cuts: r.cuts }));
+      const rollSnapshots = Array.from(rollUpdates.keys()).map(r => ({ r, cuts: r.cuts, status: r.status }));
 
-      rollUpdates.forEach((cuts, r) => { r.cuts = cuts; });
+      const rollPatchEntries = [];
+      rollUpdates.forEach((cuts, r) => {
+        r.cuts = cuts;
+        if (cutRemoved) {
+          r.status = cuts.length === 0 ? 'SEAL PACKED' : 'ONGOING';
+          rollPatchEntries.push([r.id, { cuts, status: r.status }]);
+        } else {
+          rollPatchEntries.push([r.id, { cuts }]);
+        }
+      });
       inv.bills = inv.bills.filter(b => b.orderId !== o.id);
       o.status = 'REVERSED';
       o.reversedAt = reversedAt;
+      o.reversalType = reversalType;
+      o.cutRemoved = cutRemoved;
 
       closeRollReversalModal();
       renderOrders();
@@ -7233,12 +7394,12 @@
 
       try {
         await Promise.all([
-          ...Array.from(rollUpdates.entries()).map(([r, cuts]) => api.updateRoll(r.id, { cuts })),
+          ...rollPatchEntries.map(([rid, patch]) => api.updateRoll(rid, patch)),
           api.deleteBillsByOrder(o.id),
-          api.updateOrder(o.id, { status: 'REVERSED', reversed: true, reversedAt }),
+          api.updateOrder(o.id, { status: 'REVERSED', reversed: true, reversedAt, reversalType, cutRemoved }),
         ]);
       } catch (err) {
-        rollSnapshots.forEach(({ r, cuts }) => { r.cuts = cuts; });
+        rollSnapshots.forEach(({ r, cuts, status }) => { r.cuts = cuts; r.status = status; });
         inv.bills.push(...prevBills);
         o.status = prevStatus;
         o.reversedAt = prevReversedAt;
@@ -7493,13 +7654,17 @@
           : (item.prodId ? getProductById(item.prodId) : null);
         // HSN: from resolved product, or item.hsn (quotation), or category default
         const itemHsn = prod ? prod.hsn : (item.hsn || (itIsRoll ? (isBombino ? '701969' : '5911') : '5602'));
-        // Description: from product name, or item.code (quotation), or category default
+        // Description: custom item.description if provided, else product name / item.code / category default
         const baseDesc = prod
           ? prod.name.toUpperCase()
           : (item.code && item.code !== 'PRODUCT'
               ? item.code.toUpperCase()
               : (itIsRoll ? 'WOVEN FIBERGLASS FABRIC COATED WITH PTFE BELT EDGES STITCHED' : 'ENDLESS SYNTHETIC FELT FOR SANFORISING MACHINE'));
-        if (itIsRoll) {
+        if (item.description && String(item.description).trim()) {
+          dLine = _escHtml(String(item.description).trim()).replace(/\n/g, '<br>');
+          iQty = item.units || 1;
+          iRate = iQty > 0 ? (item.totalPrice / iQty) : item.totalPrice;
+        } else if (itIsRoll) {
           dLine = `${baseDesc}<br>SIZE: ${item.y}M X ${item.x}M`;
           iQty = item.units || 1;
           iRate = iQty > 0 ? (item.totalPrice / iQty) : item.totalPrice;
@@ -7915,7 +8080,11 @@
                 : (item.code && item.code !== 'PRODUCT'
                     ? item.code.toUpperCase()
                     : (itIsRoll ? 'WOVEN FIBERGLASS FABRIC COATED WITH PTFE BELT EDGES STITCHED' : 'ENDLESS SYNTHETIC FELT FOR SANFORISING MACHINE'));
-              if (itIsRoll) {
+              if (item.description && String(item.description).trim()) {
+                dLine = _escHtml(String(item.description).trim()).replace(/\n/g, '<br>');
+                iQty = item.units || 1;
+                iRate = iQty > 0 ? (item.totalPrice / iQty) : item.totalPrice;
+              } else if (itIsRoll) {
                 dLine = `${baseDesc}<br>SIZE: ${item.y}M X ${item.x}M`;
                 iQty = item.units || 1;
                 iRate = iQty > 0 ? (item.totalPrice / iQty) : item.totalPrice;
@@ -8429,7 +8598,10 @@
           const prod = (itemInv && itemInv.productId) ? getProductById(itemInv.productId) : (item.prodId ? getProductById(item.prodId) : null);
           const baseDesc = prod ? prod.name.toUpperCase() : (item.code && item.code !== 'PRODUCT' ? item.code.toUpperCase() : (itIsRoll ? 'WOVEN FIBERGLASS FABRIC COATED WITH PTFE BELT EDGES STITCHED' : 'ENDLESS SYNTHETIC FELT FOR SANFORISING MACHINE'));
           const sizeDetail = itIsRoll ? `SIZE: ${item.y}M × ${item.x}M` : `UNITS: ${item.units || 1} NOS`;
-          return `<tr style="vertical-align:top;"><td style="border:1px solid #000;padding:5px 6px;text-align:center;">${idx+1}</td><td style="border:1px solid #000;padding:5px 6px;text-align:left;line-height:1.45;"><div style="color:#000;font-size:10px;">${baseDesc}</div><div style="color:#000;font-size:9.5px;">${sizeDetail}</div></td><td style="border:1px solid #000;padding:5px 6px;text-align:center;">${item.units||1}</td><td style="border:1px solid #000;padding:5px 6px;text-align:center;">NOS</td></tr>`;
+          const challanDescHtml = (item.description && String(item.description).trim())
+            ? `<div style="color:#000;font-size:10px;">${_escHtml(String(item.description).trim()).replace(/\n/g, '<br>')}</div>`
+            : `<div style="color:#000;font-size:10px;">${baseDesc}</div><div style="color:#000;font-size:9.5px;">${sizeDetail}</div>`;
+          return `<tr style="vertical-align:top;"><td style="border:1px solid #000;padding:5px 6px;text-align:center;">${idx+1}</td><td style="border:1px solid #000;padding:5px 6px;text-align:left;line-height:1.45;">${challanDescHtml}</td><td style="border:1px solid #000;padding:5px 6px;text-align:center;">${item.units||1}</td><td style="border:1px solid #000;padding:5px 6px;text-align:center;">NOS</td></tr>`;
         }).join('');
         const headerHtml = isBombino ? `<div style="text-align:center;font-family:Arial,sans-serif;padding-bottom:8px;border-bottom:2.5px solid #000;"><div style="font-size:36px;font-weight:900;letter-spacing:2px;">BOMBINO</div><div style="font-size:9px;line-height:1.7;">PLOT NO.C BLOCK 835/4, B/H. RAMANBHAI VANZARA BUNGLOW,<br>VILLAGE RAKANPUR, TAL. KALOL, DIST. GANDHINAGAR-382721<br>(M): 9825023997, 8160037662<br>WEB: www.bombinobelts.com &nbsp; E-MAIL: patel_pankil@hotmail.com</div></div>` : `<div style="text-align:center;font-family:Arial,sans-serif;padding-bottom:8px;border-bottom:2.5px solid #000;"><div style="font-size:36px;font-weight:900;letter-spacing:2px;">TKB IMPEX</div><div style="font-size:9px;line-height:1.7;">214, Chanakyapuri Sector -6, Ghatlodia, Ahmedabad - 380 061.<br>Gujarat, India. &nbsp; Phone: (0091)(79) 2747 8050 | Mobile: (0091) 98250 23997<br>E-mail: patel_pankil@hotmail.com</div></div>`;
         const tpl = `<div id="challanBox" style="font-family:Arial,sans-serif;padding:8mm 10mm;box-sizing:border-box;width:794px;font-size:11px;color:#000;">${headerHtml}<div style="text-align:center;font-weight:bold;font-size:13px;letter-spacing:2px;border:1px solid #000;padding:6px 0;margin:10px 0;">DELIVERY CHALLAN</div><table style="width:100%;border-collapse:collapse;border:1px solid #000;font-size:10.5px;"><tr><td style="width:60%;border-right:1px solid #000;border-bottom:1px solid #000;padding:6px 8px;vertical-align:top;line-height:1.7;"><div style="color:#000;">M/s. ${(order.customer||'').toUpperCase()}</div><div style="color:#000;border-bottom:1px dashed #999;">${order.address||''}</div><div style="color:#000;border-bottom:1px dashed #999;">${order.state?order.state.toUpperCase():''}</div></td><td style="border-bottom:1px solid #000;padding:6px 8px;vertical-align:top;line-height:1.9;"><div><b>D.C. No.:-</b> ${dcNo}</div><div><b>Date:-</b> ${_escHtml(challanDate)}</div><div><b>P.O.NO:-</b> ${poNo}</div><div><b>Date:-</b> ${_escHtml(poDate)}</div></td></tr><tr><td colspan="2" style="border-bottom:1px solid #000;padding:5px 8px;"><b>GSTIN NO.</b> ${order.gstin||''}</td></tr></table><table style="width:100%;border-collapse:collapse;font-size:10.5px;"><thead><tr style="font-weight:bold;"><th style="border:1px solid #000;border-top:none;padding:5px 6px;width:6%;">Sr.No</th><th style="border:1px solid #000;border-top:none;padding:5px 6px;text-align:left;">Description</th><th style="border:1px solid #000;border-top:none;padding:5px 6px;width:10%;">Qty</th><th style="border:1px solid #000;border-top:none;padding:5px 6px;width:10%;">Unit</th></tr></thead><tbody>${itemRowsHtml}<tr id="challanFillerRow"><td colspan="4" style="border-left:1px solid #000;border-right:1px solid #000;border-bottom:1px solid #000;"></td></tr></tbody></table><div style="border:1px solid #000;border-top:none;padding:5px 8px;font-size:10.5px;display:flex;gap:40px;"><span><b>Transport:-</b> ${transport}</span><span><b>L.R.NO:-</b> ${lrNo}</span></div><div style="border:1px solid #000;border-top:none;padding:5px 8px;font-size:10.5px;"><b>GSTIN NO. &nbsp; ${coGSTIN}</b></div><div style="border:1px solid #000;border-top:none;padding:10px 8px 30px;font-size:10.5px;"><div style="text-align:right;margin-bottom:4px;font-size:9.5px;">E &amp; O.E.</div><div style="text-align:right;font-weight:bold;font-size:11px;">For,${coName}</div></div><div style="border:1px solid #000;border-top:none;display:flex;font-size:10px;"><div style="flex:1;border-right:1px solid #000;padding:6px 8px;"><span style="font-weight:bold;text-decoration:underline;">Terms &amp; Conditions</span></div><div style="flex:1;padding:6px 8px;text-align:right;font-weight:bold;">(Authorised Signatory)</div></div><div style="border:1px solid #000;border-top:none;padding:8px;font-size:10.5px;display:flex;align-items:center;gap:10px;"><span>Receiver's Signature</span><span style="display:inline-block;width:200px;border-bottom:1px solid #000;">&nbsp;</span></div></div>`;
@@ -8824,6 +8996,12 @@
         </div>
 
         <!-- Add Item button -->
+        <div class="fg" style="margin-bottom:8px;">
+          <div class="fgrp fg1" style="grid-column:1 / -1;">
+            <label class="flbl" for="qItemDesc">Description <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--g500)">(editable — prints on quotation PDF)</span></label>
+            <textarea class="finp" id="qItemDesc" rows="2" placeholder="Auto-filled from selected product — edit freely" oninput="this.dataset.touched='1'" style="font-size:12px;resize:vertical;"></textarea>
+          </div>
+        </div>
         <div style="display:flex; justify-content:flex-end; padding:8px 0;">
           <div class="err-box" id="addQuotItemErr" style="flex:1; margin:0; margin-right:10px;"></div>
           <button class="btn btn-black" style="padding:8px 18px; font-size:13px; background:var(--red);" onclick="addItemToQuotation()">+ Add to Quotation</button>
@@ -9073,6 +9251,7 @@
                 <thead>
                   <tr style="background:var(--g100);">
                     <th style="padding:4px 6px;text-align:left;">Code / Dimensions</th>
+                    <th style="padding:4px 6px;text-align:left;min-width:190px;">Description (Prints on PDF)</th>
                     <th style="padding:4px 6px;width:70px;">Type</th>
                     <th style="padding:4px 6px;width:75px;">Y (m)</th>
                     <th style="padding:4px 6px;width:75px;">X (m)</th>
@@ -9133,6 +9312,45 @@
         <div class="modal-foot">
           <button type="button" class="btn-cancel" onclick="closeEditBillModal()">Cancel</button>
           <button type="submit" class="btn-confirm" id="ebSaveBtn">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- EDIT QUOTATION MODAL -->
+  <div class="overlay" id="editQuotModal">
+    <div class="modal modal-wide" style="max-width:680px">
+      <div class="modal-head">
+        <div>
+          <div class="modal-title">Edit Quotation</div>
+          <div class="modal-sub">Update description, amount, or customer details (saved to database)</div>
+        </div>
+        <button type="button" class="modal-x" onclick="closeEditQuotModal()">&times;</button>
+      </div>
+      <form id="editQuotForm" onsubmit="saveEditQuot(event)">
+        <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="fg">
+            <div class="fgrp"><label class="flbl" for="eqId">Quotation ID</label><input class="finp ro-field" id="eqId" readonly></div>
+            <div class="fgrp"><label class="flbl" for="eqCust">Customer Name *</label><input class="finp" id="eqCust" required></div>
+            <div class="fgrp"><label class="flbl" for="eqGstin">GSTIN No. (Optional)</label><input class="finp" id="eqGstin" placeholder="Optional"></div>
+          </div>
+          <div class="tbl-scroll" tabindex="0" role="region" aria-label="Edit quotation items">
+            <table style="width:100%;font-size:12px;border-collapse:collapse;">
+              <thead>
+                <tr style="background:var(--g100);">
+                  <th style="padding:4px 6px;width:36px;">#</th>
+                  <th style="padding:4px 6px;text-align:left;">Description (Prints on PDF)</th>
+                  <th style="padding:4px 6px;width:120px;">Amount (&#8377;)</th>
+                </tr>
+              </thead>
+              <tbody id="eqItemsBody"></tbody>
+            </table>
+          </div>
+          <div class="err-box" id="eqErr"></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn-cancel" onclick="closeEditQuotModal()">Cancel</button>
+          <button type="submit" class="btn-confirm" id="eqSaveBtn">Save Changes</button>
         </div>
       </form>
     </div>
