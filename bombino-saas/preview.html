@@ -3145,9 +3145,10 @@
 
         <!-- Existing client dropdown -->
         <div class="fg" id="oExistClientWrap" style="margin-bottom:10px">
-          <div class="fgrp">
+          <div class="fgrp" style="position:relative;">
             <label class="flbl" for="oClientSearch">Search Client</label>
-            <input type="search" class="finp" id="oClientSearch" placeholder="Type name, city, or GSTIN..." oninput="_populateClientDropdown(oType)">
+            <input type="search" class="finp" id="oClientSearch" placeholder="Type name, city, or GSTIN..." autocomplete="off" oninput="_populateClientDropdown(oType)">
+            <div id="oClientSearchResults" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:50;background:#fff;border:1px solid var(--g300);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,0.14);max-height:220px;overflow-y:auto;margin-top:2px;"></div>
           </div>
           <div class="fgrp fg1">
             <label class="flbl" for="oClientSel">Select Client *</label>
@@ -5732,6 +5733,7 @@
       document.getElementById('oRollSection').style.display = type === 'Roll' ? 'block' : 'none';
       document.getElementById('oUnitsWrap').style.display = type === 'Felt' ? '' : 'none';
       const cs = document.getElementById('oClientSearch'); if (cs) cs.value = '';
+      const cr = document.getElementById('oClientSearchResults'); if (cr) { cr.style.display = 'none'; cr.innerHTML = ''; }
       const is = document.getElementById('oItemSearch'); if (is) is.value = '';
       // Set item type radio
       document.getElementById(type === 'Roll' ? 'oItemTypeRoll' : 'oItemTypeFelt').checked = true;
@@ -5776,20 +5778,69 @@
       if (noteEl) noteEl.style.display = hasMismatch ? '' : 'none';
     }
 
+    function _getAllUniqueClients(preferredType) {
+      const first = preferredType === 'Felt' ? (inv.clients.felts || []) : (inv.clients.rolls || []);
+      const second = preferredType === 'Felt' ? (inv.clients.rolls || []) : (inv.clients.felts || []);
+      const firstTag = preferredType === 'Felt' ? 'Felt' : 'Roll';
+      const secondTag = preferredType === 'Felt' ? 'Roll' : 'Felt';
+      const seen = new Set();
+      const out = [];
+      first.forEach(c => { if (!seen.has(c.id)) { seen.add(c.id); out.push({ ...c, _cat: firstTag }); } });
+      second.forEach(c => { if (!seen.has(c.id)) { seen.add(c.id); out.push({ ...c, _cat: secondTag }); } });
+      return out;
+    }
+
+    function _findClientAnywhere(id) {
+      return (inv.clients.rolls || []).find(c => c.id === id) || (inv.clients.felts || []).find(c => c.id === id) || null;
+    }
+
+    function _selectOrderSearchClient(id) {
+      const sel = document.getElementById('oClientSel');
+      const resBox = document.getElementById('oClientSearchResults');
+      if (sel) sel.value = id;
+      if (resBox) resBox.style.display = 'none';
+      onClientSelect();
+    }
+
     function _populateClientDropdown(type) {
       const sel = document.getElementById('oClientSel');
+      const resBox = document.getElementById('oClientSearchResults');
       if (!sel) return;
       const prev = sel.value;
       const q = (document.getElementById('oClientSearch')?.value || '').trim().toLowerCase();
-      sel.innerHTML = '<option value="">-- Select Client --</option>';
-      const clients = (type === 'Roll' ? inv.clients.rolls : inv.clients.felts).filter(c => {
+      const allClients = _getAllUniqueClients(type);
+      const clients = allClients.filter(c => {
         if (!q) return true;
         return `${c.name || ''} ${c.address || ''} ${c.state || ''} ${c.gstin || ''}`.toLowerCase().includes(q);
       });
+      const placeholder = q
+        ? (clients.length ? `-- ${clients.length} match(es) found --` : '-- No matching clients --')
+        : '-- Select Client --';
+      sel.innerHTML = `<option value="">${placeholder}</option>`;
       clients.forEach(c => {
-        sel.innerHTML += `<option value="${_escHtml(c.id)}">${_escHtml(c.name)}</option>`;
+        const tag = c._cat !== type ? ` [${c._cat}]` : '';
+        sel.innerHTML += `<option value="${_escHtml(c.id)}">${_escHtml(c.name)}${tag}</option>`;
       });
       if (prev && clients.some(c => c.id === prev)) sel.value = prev;
+
+      if (resBox) {
+        if (!q) {
+          resBox.style.display = 'none';
+          resBox.innerHTML = '';
+        } else if (!clients.length) {
+          resBox.style.display = 'block';
+          resBox.innerHTML = '<div style="padding:10px 12px;font-size:12px;color:var(--g500);">No matching clients found</div>';
+        } else {
+          resBox.style.display = 'block';
+          resBox.innerHTML = clients.slice(0, 12).map(c => {
+            const meta = [c.state, c.gstin, c._cat !== type ? c._cat + ' client' : ''].filter(Boolean).join(' · ');
+            return `<button type="button" onclick="_selectOrderSearchClient('${_escHtml(c.id)}')" style="display:block;width:100%;text-align:left;padding:8px 12px;border:none;border-bottom:1px solid var(--g100);background:#fff;cursor:pointer;font-family:inherit;">
+              <div style="font-size:13px;font-weight:700;color:var(--g900);">${_escHtml(c.name)}</div>
+              ${meta ? `<div style="font-size:11px;color:var(--g500);">${_escHtml(meta)}</div>` : ''}
+            </button>`;
+          }).join('');
+        }
+      }
     }
 
     function onClientTypeChange() {
@@ -5857,8 +5908,7 @@
         document.getElementById('oPrice').value = '0';
         return;
       }
-      const clients = oType === 'Roll' ? inv.clients.rolls : inv.clients.felts;
-      const client = clients.find(c => c.id === id);
+      const client = _findClientAnywhere(id);
       if (!client) return;
       document.getElementById('oCust').value = client.name;
       document.getElementById('oAddr').value = client.address || '';
@@ -6704,6 +6754,7 @@
       // Set company radio
       document.getElementById(company === 'Bombino' ? 'qCompBombino' : 'qCompTKB').checked = true;
       const qcs = document.getElementById('qClientSearch'); if (qcs) qcs.value = '';
+      const qcr = document.getElementById('qClientSearchResults'); if (qcr) { qcr.style.display = 'none'; qcr.innerHTML = ''; }
       const qps = document.getElementById('qProductSearch'); if (qps) qps.value = '';
       // Default client type to existing if clients exist
       const hasRollClients = inv.clients.rolls.length > 0;
@@ -6734,8 +6785,7 @@
       const isRollCat = cat !== 'Felt';
       const clientId = document.getElementById('qClientSel').value;
       if (!clientId) return;
-      const clients = isRollCat ? inv.clients.rolls : inv.clients.felts;
-      const client = clients.find(c => c.id === clientId);
+      const client = _findClientAnywhere(clientId);
       if (!client) return;
       document.getElementById('qCust').value = client.name || '';
       document.getElementById('qAddr').value = client.address || '';
@@ -6753,21 +6803,54 @@
       }
     }
 
+    function _selectQuotSearchClient(id) {
+      const sel = document.getElementById('qClientSel');
+      const resBox = document.getElementById('qClientSearchResults');
+      if (sel) sel.value = id;
+      if (resBox) resBox.style.display = 'none';
+      onQClientSelect();
+    }
+
     function _populateQClientDropdown(type) {
       const sel = document.getElementById('qClientSel');
+      const resBox = document.getElementById('qClientSearchResults');
       if (!sel) return;
       const prev = sel.value;
       const q = (document.getElementById('qClientSearch')?.value || '').trim().toLowerCase();
-      sel.innerHTML = '<option value="">-- Select Client --</option>';
-      const isRoll = !type || type !== 'Felt';
-      const clients = (isRoll ? inv.clients.rolls : inv.clients.felts).filter(c => {
+      const prefType = type === 'Felt' ? 'Felt' : 'Roll';
+      const allClients = _getAllUniqueClients(prefType);
+      const clients = allClients.filter(c => {
         if (!q) return true;
         return `${c.name || ''} ${c.address || ''} ${c.state || ''} ${c.gstin || ''}`.toLowerCase().includes(q);
       });
+      const placeholder = q
+        ? (clients.length ? `-- ${clients.length} match(es) found --` : '-- No matching clients --')
+        : '-- Select Client --';
+      sel.innerHTML = `<option value="">${placeholder}</option>`;
       clients.forEach(c => {
-        sel.innerHTML += `<option value="${_escHtml(c.id)}">${_escHtml(c.name)}</option>`;
+        const tag = c._cat !== prefType ? ` [${c._cat}]` : '';
+        sel.innerHTML += `<option value="${_escHtml(c.id)}">${_escHtml(c.name)}${tag}</option>`;
       });
       if (prev && clients.some(c => c.id === prev)) sel.value = prev;
+
+      if (resBox) {
+        if (!q) {
+          resBox.style.display = 'none';
+          resBox.innerHTML = '';
+        } else if (!clients.length) {
+          resBox.style.display = 'block';
+          resBox.innerHTML = '<div style="padding:10px 12px;font-size:12px;color:var(--g500);">No matching clients found</div>';
+        } else {
+          resBox.style.display = 'block';
+          resBox.innerHTML = clients.slice(0, 12).map(c => {
+            const meta = [c.state, c.gstin, c._cat !== prefType ? c._cat + ' client' : ''].filter(Boolean).join(' · ');
+            return `<button type="button" onclick="_selectQuotSearchClient('${_escHtml(c.id)}')" style="display:block;width:100%;text-align:left;padding:8px 12px;border:none;border-bottom:1px solid var(--g100);background:#fff;cursor:pointer;font-family:inherit;">
+              <div style="font-size:13px;font-weight:700;color:var(--g900);">${_escHtml(c.name)}</div>
+              ${meta ? `<div style="font-size:11px;color:var(--g500);">${_escHtml(meta)}</div>` : ''}
+            </button>`;
+          }).join('');
+        }
+      }
     }
 
     function _populateQProductDropdown() {
@@ -8967,9 +9050,10 @@
 
         <!-- Existing client dropdown -->
         <div class="fg" id="qExistClientWrap" style="margin-bottom:10px">
-          <div class="fgrp">
+          <div class="fgrp" style="position:relative;">
             <label class="flbl" for="qClientSearch">Search Client</label>
-            <input type="search" class="finp" id="qClientSearch" placeholder="Type name, city, or GSTIN..." oninput="_populateQClientDropdown(document.getElementById('qCategory')?.value || 'Roll')">
+            <input type="search" class="finp" id="qClientSearch" placeholder="Type name, city, or GSTIN..." autocomplete="off" oninput="_populateQClientDropdown(document.getElementById('qCategory')?.value || 'Roll')">
+            <div id="qClientSearchResults" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:50;background:#fff;border:1px solid var(--g300);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,0.14);max-height:220px;overflow-y:auto;margin-top:2px;"></div>
           </div>
           <div class="fgrp fg1">
             <label class="flbl" for="qClientSel">Select Client *</label>
