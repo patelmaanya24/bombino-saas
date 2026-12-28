@@ -118,7 +118,9 @@ SELECT json_build_object(
     ), '[]'::json),
     'notifications', COALESCE((
         SELECT json_agg(row_to_json(t)) FROM (
-            SELECT id, for_role AS "forRole", title, body, read, timestamp
+            SELECT id, for_role AS "forRole", title, body, read, timestamp,
+                   COALESCE(status, 'OPEN') AS status,
+                   COALESCE(payload, '{}'::json) AS payload
             FROM notifications ORDER BY created_at DESC
         ) t
     ), '[]'::json),
@@ -208,7 +210,7 @@ SELECT md5(
     COALESCE((SELECT COUNT(*)::text || ':' || COALESCE(SUM(hashtext(id || customer || total_price::text || COALESCE(code, '') || COALESCE(date, ''))), 0)::text FROM bills), '') || '|' ||
     COALESCE((SELECT COUNT(*)::text || ':' || COALESCE(SUM(hashtext(id || total_price::text || COALESCE(extra_data::text, ''))), 0)::text FROM quotations), '') || '|' ||
     COALESCE((SELECT COUNT(*) FILTER (WHERE is_deleted = false)::text || ':' || COALESCE(SUM(hashtext(id || name || COALESCE(phone, '') || COALESCE(product_rates::text, ''))), 0)::text FROM clients), '') || '|' ||
-    COALESCE((SELECT COUNT(*)::text || ':' || COUNT(*) FILTER (WHERE read = true)::text FROM notifications), '') || '|' ||
+    COALESCE((SELECT COUNT(*)::text || ':' || COUNT(*) FILTER (WHERE read = true)::text || ':' || COALESCE(SUM(hashtext(id || COALESCE(status, 'OPEN'))), 0)::text FROM notifications), '') || '|' ||
     COALESCE((SELECT COUNT(*) FILTER (WHERE is_active = true)::text || ':' || COALESCE(SUM(hashtext(id || name || role)), 0)::text FROM users), '') || '|' ||
     COALESCE((SELECT COUNT(*) FILTER (WHERE is_deleted = false)::text || ':' || COALESCE(SUM(hashtext(id || name || COALESCE(hsn, '') || category)), 0)::text FROM products), '')
 )
@@ -219,6 +221,7 @@ SELECT md5(
 async def get_sync_token(db: AsyncSession = Depends(get_db)):
     await products.ensure_products_table_and_seed(db)
     await clients.ensure_clients_phone_column(db)
+    await notifications.ensure_notifications_columns(db)
     token = (await db.execute(_SYNC_TOKEN_SQL)).scalar_one()
     return {"token": token}
 
@@ -227,6 +230,7 @@ async def get_sync_token(db: AsyncSession = Depends(get_db)):
 async def get_full_state(db: AsyncSession = Depends(get_db)):
     await products.ensure_products_table_and_seed(db)
     await clients.ensure_clients_phone_column(db)
+    await notifications.ensure_notifications_columns(db)
     payload = (await db.execute(_STATE_SQL)).scalar_one()
     raw_clients = payload.get("clients") or []
     return {

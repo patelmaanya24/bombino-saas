@@ -155,4 +155,6 @@ class Notification(Base):
     body = Column(Text, nullable=False)
     read = Column(Boolean, default=False, nullable=False)
     timestamp = Column(String(40), nullable=True)
+    status = Column(String(30), default="OPEN", nullable=True)
+    payload = Column(JSON, default=dict, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())

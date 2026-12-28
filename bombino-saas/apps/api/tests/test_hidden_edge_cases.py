@@ -232,6 +232,40 @@ class TestNewEndpointsAndValidation(unittest.TestCase):
         finally:
             config.settings.GST_API_KEY = orig_key
 
+    def test_update_notification_status_and_payload(self) -> None:
+        from unittest.mock import MagicMock
+        from models import Notification
+        import routers.notifications as notif_router
+
+        notif = Notification(
+            id="N-test-1",
+            for_role="Office",
+            title="Order Request",
+            body="1. Roll 002",
+            read=False,
+            timestamp="03:30 pm",
+            status="OPEN",
+            payload={"kind": "order_request", "items": [{"type": "Roll", "code": "002"}]},
+        )
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = notif
+        mock_db = AsyncMock()
+        mock_db.execute = AsyncMock(return_value=mock_result)
+        main.app.dependency_overrides[database.get_db] = lambda: mock_db
+
+        orig_ready = notif_router._notif_cols_ready
+        try:
+            notif_router._notif_cols_ready = True
+            client = TestClient(main.app)
+            resp = client.patch("/api/v1/notifications/N-test-1", json={"status": "processed", "read": True})
+            self.assertEqual(resp.status_code, 200)
+            body = resp.json()
+            self.assertEqual(body["status"], "PROCESSED")
+            self.assertTrue(body["read"])
+            self.assertEqual(body["payload"]["kind"], "order_request")
+        finally:
+            notif_router._notif_cols_ready = orig_ready
+
 
 if __name__ == "__main__":
     unittest.main()
