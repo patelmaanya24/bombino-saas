@@ -136,6 +136,9 @@ SELECT json_build_object(
 
 def _normalize_order_row(o: dict) -> dict:
     extra = o.pop("extra_data", None) or {}
+    extra.pop("_billBase64", None)
+    extra.pop("_challanBase64", None)
+    extra.pop("_inventoryApplied", None)
     items = o.get("items") or []
     first = items[0] if items else {}
     code = o.get("code") or (", ".join(it.get("code", "") for it in items if it.get("code")) or None)

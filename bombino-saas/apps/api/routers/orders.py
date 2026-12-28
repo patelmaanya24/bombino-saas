@@ -15,12 +15,14 @@ _CORE_KEYS = {
     "units", "ratePerSqm", "totalPrice", "productId", "date", "reversed",
 }
 
+_TRANSIENT_KEYS = {"_billBase64", "_challanBase64", "_inventoryApplied"}
+
 
 def _serialize_order(o: Order) -> dict:
     items = o.items or []
     first = items[0] if items else {}
     code = o.code or (", ".join(it.get("code", "") for it in items if it.get("code")) or None)
-    data = dict(o.extra_data or {})
+    data = {k: v for k, v in (o.extra_data or {}).items() if k not in _TRANSIENT_KEYS}
     data.update({
         "id": o.id,
         "type": o.type,
@@ -56,7 +58,7 @@ async def list_orders(db: AsyncSession = Depends(get_db)):
 @router.post("/", status_code=201, summary="Create an order")
 async def create_order(request: Request, db: AsyncSession = Depends(get_db)):
     payload = await request.json()
-    extra = {k: v for k, v in payload.items() if k not in _CORE_KEYS}
+    extra = {k: v for k, v in payload.items() if k not in _CORE_KEYS and k not in _TRANSIENT_KEYS}
     order = Order(
         id=str(payload.get("id") or uuid.uuid4()),
         type=payload.get("type", "Roll"),
@@ -144,9 +146,9 @@ async def update_order(order_id: str, request: Request, db: AsyncSession = Depen
     if "date" in payload:
         order.date = payload["date"]
 
-    extra = dict(order.extra_data or {})
+    extra = {k: v for k, v in (order.extra_data or {}).items() if k not in _TRANSIENT_KEYS}
     for k, v in payload.items():
-        if k not in _CORE_KEYS:
+        if k not in _CORE_KEYS and k not in _TRANSIENT_KEYS:
             extra[k] = v
     order.extra_data = extra
 

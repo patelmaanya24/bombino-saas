@@ -8974,8 +8974,7 @@
           const base64 = pdf.output('datauristring');
           renderer.style.display = 'none'; renderer.innerHTML = ''; wrap.style.visibility = 'hidden';
           window._previewChallanBase64 = base64;
-          // Store on order for later retrieval
-          order._challanBase64 = base64;
+          // Cache challan only for the current preview modal — never attach to order for DB persistence
           renderPreviewToggle();
         }).catch(err => {
           renderer.style.display = 'none'; renderer.innerHTML = ''; wrap.style.visibility = 'hidden';
@@ -9085,8 +9084,9 @@
             const rollSnapshots = Array.from(rollUpdates.keys()).map(r => ({ r, cuts: r.cuts, status: r.status }));
             const feltSnapshots = Array.from(feltUpdates.keys()).map(f => ({ f, units: f.units }));
 
-            order._billBase64 = window._previewBillBase64 || null;
-            order._challanBase64 = window._previewChallanBase64 || null;
+            // Keep PDFs in session memory only — never persist large base64 PDFs to PostgreSQL
+            order._billBase64 = null;
+            order._challanBase64 = null;
             order.status = 'APPROVED';
             order._inventoryApplied = true;
             const genDate = _formatDocDate(null);
@@ -9111,7 +9111,11 @@
               if (newClient) {
                 await api.createClient({ ...newClient.data, clientType: newClient.type === 'Roll' ? 'roll' : 'felt' });
               }
-              const savedOrder = await api.createOrder(order);
+              const orderPayload = { ...order };
+              delete orderPayload._billBase64;
+              delete orderPayload._challanBase64;
+              delete orderPayload._inventoryApplied;
+              const savedOrder = await api.createOrder(orderPayload);
               if (savedOrder) Object.assign(order, savedOrder);
               await Promise.all([
                 ...Array.from(rollUpdates.entries()).map(([r, upd]) => api.updateRoll(r.id, upd)),
