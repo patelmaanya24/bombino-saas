@@ -2,11 +2,31 @@ import re
 from typing import Any
 
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
+from database import get_db
+from models import Client
 
 router = APIRouter()
+
+_CREATE_GSTIN_CACHE_SQL = text("""
+CREATE TABLE IF NOT EXISTS gstin_cache (
+    gstin VARCHAR(20) PRIMARY KEY,
+    name VARCHAR(255) DEFAULT '',
+    legal_name VARCHAR(255) DEFAULT '',
+    trade_name VARCHAR(255) DEFAULT '',
+    address TEXT DEFAULT '',
+    state VARCHAR(80) DEFAULT '',
+    state_code VARCHAR(10) DEFAULT '',
+    status VARCHAR(40) DEFAULT '',
+    source VARCHAR(40) DEFAULT '',
+    updated_at TIMESTAMPTZ DEFAULT now()
+)
+""")
+_gstin_cache_ready = False
 
 _GSTIN_RE = re.compile(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$")
 
@@ -110,7 +130,8 @@ def _normalize_provider_response(provider: str, gstin: str, raw: dict[str, Any],
 
 
 @router.get("/{gstin}", summary="Lookup taxpayer details by GSTIN")
-async def lookup_gstin(gstin: str):
+async def lookup_gstin(gstin: str, db: AsyncSession = Depends(get_db)):
+    global _gstin_cache_ready
     clean = gstin.strip().upper()
     if not _GSTIN_RE.match(clean):
         raise HTTPException(
@@ -120,6 +141,57 @@ async def lookup_gstin(gstin: str):
 
     state_code = clean[:2]
     fallback_state = _GST_STATE_CODES.get(state_code, "")
+
+    # 1. Check existing active clients in DB first (instant, 0 API credits)
+    try:
+        client_res = await db.execute(
+            select(Client).where(Client.is_deleted == False, Client.gstin == clean).limit(1)
+        )
+        existing_client = client_res.scalar_one_or_none()
+        if existing_client:
+            return {
+                "gstin": clean,
+                "validFormat": True,
+                "liveLookup": True,
+                "source": "existing_client",
+                "name": existing_client.name or "",
+                "legalName": existing_client.name or "",
+                "tradeName": existing_client.name or "",
+                "address": existing_client.address or "",
+                "state": (existing_client.state or fallback_state).upper(),
+                "stateCode": state_code,
+                "status": "Saved Client",
+            }
+    except Exception:
+        pass
+
+    # 2. Check gstin_cache table in DB (instant, 0 API credits)
+    try:
+        if not _gstin_cache_ready:
+            await db.execute(_CREATE_GSTIN_CACHE_SQL)
+            await db.commit()
+            _gstin_cache_ready = True
+        cache_res = await db.execute(
+            text("SELECT name, legal_name, trade_name, address, state, state_code, status FROM gstin_cache WHERE gstin = :g"),
+            {"g": clean},
+        )
+        cached = cache_res.first()
+        if cached:
+            return {
+                "gstin": clean,
+                "validFormat": True,
+                "liveLookup": True,
+                "source": "cache",
+                "name": cached[0] or "",
+                "legalName": cached[1] or "",
+                "tradeName": cached[2] or "",
+                "address": cached[3] or "",
+                "state": cached[4] or fallback_state,
+                "stateCode": cached[5] or state_code,
+                "status": cached[6] or "",
+            }
+    except Exception:
+        pass
 
     api_key = (settings.GST_API_KEY or "").strip()
     if not api_key:
@@ -148,10 +220,23 @@ async def lookup_gstin(gstin: str):
         url = f"https://sheet.gstincheck.co.in/check/{api_key}/{clean}"
 
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(6.0, connect=3.0)) as client:
             resp = await client.get(url)
-    except httpx.RequestError as exc:
-        raise HTTPException(status_code=502, detail=f"Could not reach GST verification service: {exc}")
+    except httpx.RequestError:
+        return {
+            "gstin": clean,
+            "validFormat": True,
+            "liveLookup": False,
+            "source": "state_code_only",
+            "name": "",
+            "legalName": "",
+            "tradeName": "",
+            "address": "",
+            "state": fallback_state,
+            "stateCode": state_code,
+            "status": "",
+            "message": "GST registry timed out — State & code filled from GSTIN prefix. Enter Name/Address manually.",
+        }
 
     if resp.status_code >= 400:
         raise HTTPException(status_code=502, detail=f"GST verification provider returned HTTP {resp.status_code}")
@@ -161,4 +246,39 @@ async def lookup_gstin(gstin: str):
     except Exception:
         raise HTTPException(status_code=502, detail="GST verification provider returned invalid JSON")
 
-    return _normalize_provider_response(provider, clean, raw, fallback_state, state_code)
+    normalized = _normalize_provider_response(provider, clean, raw, fallback_state, state_code)
+
+    # 3. Save to gstin_cache so future lookups are instant and cost 0 credits
+    try:
+        await db.execute(
+            text("""
+                INSERT INTO gstin_cache (gstin, name, legal_name, trade_name, address, state, state_code, status, source, updated_at)
+                VALUES (:gstin, :name, :legal_name, :trade_name, :address, :state, :state_code, :status, :source, now())
+                ON CONFLICT (gstin) DO UPDATE SET
+                    name = EXCLUDED.name,
+                    legal_name = EXCLUDED.legal_name,
+                    trade_name = EXCLUDED.trade_name,
+                    address = EXCLUDED.address,
+                    state = EXCLUDED.state,
+                    state_code = EXCLUDED.state_code,
+                    status = EXCLUDED.status,
+                    source = EXCLUDED.source,
+                    updated_at = now()
+            """),
+            {
+                "gstin": clean,
+                "name": normalized["name"],
+                "legal_name": normalized["legalName"],
+                "trade_name": normalized["tradeName"],
+                "address": normalized["address"],
+                "state": normalized["state"],
+                "state_code": normalized["stateCode"],
+                "status": normalized["status"],
+                "source": provider,
+            },
+        )
+        await db.commit()
+    except Exception:
+        pass
+
+    return normalized
