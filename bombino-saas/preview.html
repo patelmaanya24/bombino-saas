@@ -3165,8 +3165,13 @@
               placeholder="Address"></div>
           <div class="fgrp"><label class="flbl">State</label><input class="finp" id="oState"
               placeholder="e.g. Maharashtra"></div>
-          <div class="fgrp"><label class="flbl">GSTIN No. (Optional)</label><input class="finp" id="oGstin"
-              placeholder="Optional — leave blank if N/A"></div>
+          <div class="fgrp"><label class="flbl" for="oGstin">GSTIN No. (Optional)</label>
+            <div style="display:flex;gap:4px;">
+              <input class="finp" id="oGstin" placeholder="Optional — leave blank if N/A" style="flex:1;min-width:0;" autocorrect="off" autocapitalize="characters" spellcheck="false">
+              <button type="button" class="btn-outline" style="padding:4px 8px;font-size:11px;white-space:nowrap;flex-shrink:0;" onclick="fetchGstinDetails({ gstinId:'oGstin', nameId:'oCust', addrId:'oAddr', stateId:'oState', statusId:'oGstinStatus', btnEl:this })">Fetch</button>
+            </div>
+            <div id="oGstinStatus" style="font-size:10.5px;margin-top:2px;display:none;"></div>
+          </div>
         </div>
 
         <!-- Billing Company selector -->
@@ -3362,7 +3367,13 @@
           <div class="fgrp"><label class="flbl">Name *</label><input class="finp" id="cName" placeholder="Client name"></div>
           <div class="fgrp"><label class="flbl">Address</label><input class="finp" id="cAddr" placeholder="Address"></div>
           <div class="fgrp"><label class="flbl">State</label><input class="finp" id="cState" placeholder="e.g. Gujarat"></div>
-          <div class="fgrp"><label class="flbl">GSTIN No.</label><input class="finp" id="cGstin" placeholder="e.g. 24AAAAA0000A1Z5"></div>
+          <div class="fgrp"><label class="flbl" for="cGstin">GSTIN No. (Optional)</label>
+            <div style="display:flex;gap:4px;">
+              <input class="finp" id="cGstin" placeholder="e.g. 24AAAAA0000A1Z5" style="flex:1;min-width:0;" autocorrect="off" autocapitalize="characters" spellcheck="false">
+              <button type="button" class="btn-outline" style="padding:4px 8px;font-size:11px;white-space:nowrap;flex-shrink:0;" onclick="fetchGstinDetails({ gstinId:'cGstin', nameId:'cName', addrId:'cAddr', stateId:'cState', statusId:'cGstinStatus', btnEl:this })">Fetch</button>
+            </div>
+            <div id="cGstinStatus" style="font-size:10.5px;margin-top:2px;display:none;"></div>
+          </div>
           
           <div class="fgrp" style="grid-column:1 / -1;">
             <label class="flbl">Category *</label>
@@ -3677,7 +3688,57 @@
       createProduct: (data) => _apiFetch('/products/', { method: 'POST', body: JSON.stringify(data) }),
       updateProduct: (id, data) => _apiFetch(`/products/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }),
       deleteProduct: (id) => _apiFetch(`/products/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+      lookupGstin: (gstin) => _apiFetch(`/gstin/${encodeURIComponent(gstin)}`),
     };
+
+    async function fetchGstinDetails({ gstinId, nameId, addrId, stateId, statusId, btnEl }) {
+      const gstEl = document.getElementById(gstinId);
+      const stEl = statusId ? document.getElementById(statusId) : null;
+      const showStatus = (text, color) => {
+        if (!stEl) return;
+        stEl.textContent = text;
+        stEl.style.color = color;
+        stEl.style.display = 'block';
+      };
+      if (!gstEl) return;
+      const raw = (gstEl.value || '').trim().toUpperCase();
+      gstEl.value = raw;
+      if (!raw) {
+        showStatus('Enter a 15-character GSTIN first.', '#b91c1c');
+        gstEl.focus();
+        return;
+      }
+      const prevTxt = btnEl ? btnEl.textContent : '';
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = '...'; }
+      showStatus('Fetching GSTIN details...', 'var(--g600)');
+      try {
+        const res = await fetch(`${API_BASE}/gstin/${encodeURIComponent(raw)}`);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showStatus(data.detail || `Lookup failed (${res.status})`, '#b91c1c');
+          return;
+        }
+        const setVal = (id, val) => {
+          if (!id || !val) return;
+          const el = document.getElementById(id);
+          if (el) el.value = val;
+        };
+        if (data.liveLookup) {
+          setVal(nameId, data.name || data.legalName || data.tradeName);
+          setVal(addrId, data.address);
+          setVal(stateId, data.state);
+          const statusTag = data.status ? ` · Status: ${data.status}` : '';
+          showStatus(`Fetched from GST registry${statusTag}`, '#15803d');
+        } else {
+          setVal(stateId, data.state);
+          showStatus(data.message || `State set to ${data.state} (add GST_API_KEY for full auto-fill).`, '#b45309');
+        }
+      } catch (err) {
+        showStatus('Could not reach backend for GSTIN lookup.', '#b91c1c');
+      } finally {
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = prevTxt || 'Fetch'; }
+      }
+    }
 
     function _setApiStatus(loading, errorMsg = null) {
       _apiLoading = loading;
@@ -8666,7 +8727,13 @@
             <div><label style="font-size:10px;color:var(--g600);display:block;margin-bottom:2px;">Name</label><input id="cgnName" class="finp" style="width:100%;font-size:12px;" placeholder="Same as Billed To" value="${_cgnName}"></div>
             <div><label style="font-size:10px;color:var(--g600);display:block;margin-bottom:2px;">Address</label><input id="cgnAddr" class="finp" style="width:100%;font-size:12px;" placeholder="Same as Billed To" value="${_cgnAddr}"></div>
             <div><label style="font-size:10px;color:var(--g600);display:block;margin-bottom:2px;">State</label><input id="cgnState" class="finp" style="width:100%;font-size:12px;" placeholder="Same as Billed To" value="${_cgnState}"></div>
-            <div><label style="font-size:10px;color:var(--g600);display:block;margin-bottom:2px;">GSTIN No.</label><input id="cgnGstin" class="finp" style="width:100%;font-size:12px;" placeholder="Same as Billed To" value="${_cgnGstin}"></div>
+            <div><label for="cgnGstin" style="font-size:10px;color:var(--g600);display:block;margin-bottom:2px;">GSTIN No.</label>
+              <div style="display:flex;gap:4px;">
+                <input id="cgnGstin" class="finp" style="flex:1;min-width:0;font-size:12px;" placeholder="Same as Billed To" value="${_cgnGstin}" autocorrect="off" autocapitalize="characters" spellcheck="false">
+                <button type="button" class="btn-outline" style="padding:3px 7px;font-size:10.5px;white-space:nowrap;flex-shrink:0;" onclick="fetchGstinDetails({ gstinId:'cgnGstin', nameId:'cgnName', addrId:'cgnAddr', stateId:'cgnState', statusId:'cgnGstinStatus', btnEl:this })">Fetch</button>
+              </div>
+              <div id="cgnGstinStatus" style="font-size:10px;margin-top:2px;display:none;"></div>
+            </div>
           </div>
           <div style="margin-top:8px; display:flex; gap:6px;">
             <button onclick="applyConsigneeAndRegen()" style="background:var(--g900); color:#fff; border:none; padding:5px 14px; border-radius:4px; font-size:12px; cursor:pointer;">&#8635; Update &amp; Regenerate</button>
@@ -8939,7 +9006,13 @@
           <div class="fgrp"><label class="flbl">Customer Name *</label><input class="finp" id="qCust" placeholder="Full name"></div>
           <div class="fgrp"><label class="flbl">Customer Address</label><input class="finp" id="qAddr" placeholder="Address"></div>
           <div class="fgrp"><label class="flbl">State</label><input class="finp" id="qState" placeholder="e.g. Maharashtra"></div>
-          <div class="fgrp"><label class="flbl">GSTIN No. (Optional)</label><input class="finp" id="qGstin" placeholder="Optional — leave blank if N/A"></div>
+          <div class="fgrp"><label class="flbl" for="qGstin">GSTIN No. (Optional)</label>
+            <div style="display:flex;gap:4px;">
+              <input class="finp" id="qGstin" placeholder="Optional — leave blank if N/A" style="flex:1;min-width:0;" autocorrect="off" autocapitalize="characters" spellcheck="false">
+              <button type="button" class="btn-outline" style="padding:4px 8px;font-size:11px;white-space:nowrap;flex-shrink:0;" onclick="fetchGstinDetails({ gstinId:'qGstin', nameId:'qCust', addrId:'qAddr', stateId:'qState', statusId:'qGstinStatus', btnEl:this })">Fetch</button>
+            </div>
+            <div id="qGstinStatus" style="font-size:10.5px;margin-top:2px;display:none;"></div>
+          </div>
         </div>
 
         <!-- Divider -->
@@ -9223,7 +9296,13 @@
             <div class="fgrp"><label class="flbl" for="eoCust">Customer Name *</label><input class="finp" id="eoCust" required></div>
             <div class="fgrp"><label class="flbl" for="eoAddr">Address</label><input class="finp" id="eoAddr"></div>
             <div class="fgrp"><label class="flbl" for="eoState">State</label><input class="finp" id="eoState"></div>
-            <div class="fgrp"><label class="flbl" for="eoGstin">GSTIN No. (Optional)</label><input class="finp" id="eoGstin" placeholder="Optional"></div>
+            <div class="fgrp"><label class="flbl" for="eoGstin">GSTIN No. (Optional)</label>
+              <div style="display:flex;gap:4px;">
+                <input class="finp" id="eoGstin" placeholder="Optional" style="flex:1;min-width:0;" autocorrect="off" autocapitalize="characters" spellcheck="false">
+                <button type="button" class="btn-outline" style="padding:4px 8px;font-size:11px;white-space:nowrap;flex-shrink:0;" onclick="fetchGstinDetails({ gstinId:'eoGstin', nameId:'eoCust', addrId:'eoAddr', stateId:'eoState', statusId:'eoGstinStatus', btnEl:this })">Fetch</button>
+              </div>
+              <div id="eoGstinStatus" style="font-size:10.5px;margin-top:2px;display:none;"></div>
+            </div>
           </div>
           <div class="fg">
             <div class="fgrp"><label class="flbl" for="eoCode">Code / Felt Dimensions</label><input class="finp" id="eoCode"></div>
@@ -9332,7 +9411,13 @@
           <div class="fg">
             <div class="fgrp"><label class="flbl" for="eqId">Quotation ID</label><input class="finp ro-field" id="eqId" readonly></div>
             <div class="fgrp"><label class="flbl" for="eqCust">Customer Name *</label><input class="finp" id="eqCust" required></div>
-            <div class="fgrp"><label class="flbl" for="eqGstin">GSTIN No. (Optional)</label><input class="finp" id="eqGstin" placeholder="Optional"></div>
+            <div class="fgrp"><label class="flbl" for="eqGstin">GSTIN No. (Optional)</label>
+              <div style="display:flex;gap:4px;">
+                <input class="finp" id="eqGstin" placeholder="Optional" style="flex:1;min-width:0;" autocorrect="off" autocapitalize="characters" spellcheck="false">
+                <button type="button" class="btn-outline" style="padding:4px 8px;font-size:11px;white-space:nowrap;flex-shrink:0;" onclick="fetchGstinDetails({ gstinId:'eqGstin', nameId:'eqCust', statusId:'eqGstinStatus', btnEl:this })">Fetch</button>
+              </div>
+              <div id="eqGstinStatus" style="font-size:10.5px;margin-top:2px;display:none;"></div>
+            </div>
           </div>
           <div class="tbl-scroll" tabindex="0" role="region" aria-label="Edit quotation items">
             <table style="width:100%;font-size:12px;border-collapse:collapse;">

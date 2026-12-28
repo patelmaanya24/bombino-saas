@@ -9,7 +9,7 @@ from sqlalchemy import text
 
 from config import settings
 from database import get_db
-from routers import rolls, felts, cuts, orders, bills, clients, quotations, notifications, users, products
+from routers import rolls, felts, cuts, orders, bills, clients, quotations, notifications, users, products, gstin
 
 logger = logging.getLogger("bombino.api")
 
@@ -65,6 +65,7 @@ app.include_router(quotations.router,    prefix=f"{settings.API_V1_STR}/quotatio
 app.include_router(notifications.router, prefix=f"{settings.API_V1_STR}/notifications", tags=["notifications"])
 app.include_router(users.router,         prefix=f"{settings.API_V1_STR}/users",         tags=["users"])
 app.include_router(products.router,      prefix=f"{settings.API_V1_STR}/products",      tags=["products"])
+app.include_router(gstin.router,         prefix=f"{settings.API_V1_STR}/gstin",         tags=["gstin"])
 
 
 _STATE_SQL = text("""

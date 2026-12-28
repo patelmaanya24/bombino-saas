@@ -213,6 +213,25 @@ class TestNewEndpointsAndValidation(unittest.TestCase):
         self.assertEqual(body["company"], "TKB Impex")
         self.assertEqual(body["code"], "2400mm x 1200mm")
 
+    def test_gstin_lookup_validation_and_state_fallback(self) -> None:
+        client = TestClient(main.app)
+        bad = client.get("/api/v1/gstin/INVALID123")
+        self.assertEqual(bad.status_code, 400)
+
+        import config
+        orig_key = config.settings.GST_API_KEY
+        try:
+            config.settings.GST_API_KEY = ""
+            ok = client.get("/api/v1/gstin/24AAWPP4999H1ZQ")
+            self.assertEqual(ok.status_code, 200)
+            body = ok.json()
+            self.assertTrue(body["validFormat"])
+            self.assertFalse(body["liveLookup"])
+            self.assertEqual(body["stateCode"], "24")
+            self.assertEqual(body["state"], "GUJARAT")
+        finally:
+            config.settings.GST_API_KEY = orig_key
+
 
 if __name__ == "__main__":
     unittest.main()

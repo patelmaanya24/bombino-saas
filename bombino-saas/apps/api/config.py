@@ -33,6 +33,11 @@ class Settings(BaseSettings):
     CUTTING_ENGINE_URL: str = os.getenv("CUTTING_ENGINE_URL", "http://localhost:8001")
     ANTHROPIC_API_KEY: str = os.getenv("ANTHROPIC_API_KEY", "")
 
+    # GSTIN Lookup API (optional; falls back to state code derivation when unset)
+    GST_API_KEY: str = os.getenv("GST_API_KEY", "")
+    GST_API_PROVIDER: str = os.getenv("GST_API_PROVIDER", "gstincheck")
+    GST_API_URL: str = os.getenv("GST_API_URL", "")
+
     @model_validator(mode="after")
     def _require_rsa_keys(self) -> "Settings":
         # RSA keys are optional until JWT auth routes are enabled.
