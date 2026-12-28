@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS gstin_cache (
     address TEXT DEFAULT '',
     state VARCHAR(80) DEFAULT '',
     state_code VARCHAR(10) DEFAULT '',
+    phone VARCHAR(40) DEFAULT '',
     status VARCHAR(40) DEFAULT '',
     source VARCHAR(40) DEFAULT '',
     updated_at TIMESTAMPTZ DEFAULT now()
@@ -113,6 +114,17 @@ def _normalize_provider_response(provider: str, gstin: str, raw: dict[str, Any],
     pradr_addr = info.get("pradr", {}).get("addr", {}) if isinstance(info.get("pradr"), dict) else {}
     state = str(pradr_addr.get("stcd") or fallback_state or "").strip().upper()
     status = str(info.get("sts") or "").strip()
+    # Note: public GSTN registries generally do not expose private mobile numbers;
+    # capture one if the provider happens to include it.
+    phone_candidates = [
+        info.get("mobile"),
+        info.get("mob"),
+        info.get("phone"),
+        info.get("contactNo"),
+        pradr_addr.get("mb") if isinstance(pradr_addr, dict) else None,
+        pradr_addr.get("mobile") if isinstance(pradr_addr, dict) else None,
+    ]
+    phone = next((str(p).strip() for p in phone_candidates if p and str(p).strip()), "")
 
     return {
         "gstin": gstin,
@@ -125,6 +137,7 @@ def _normalize_provider_response(provider: str, gstin: str, raw: dict[str, Any],
         "address": address,
         "state": state,
         "stateCode": state_code,
+        "phone": phone,
         "status": status,
     }
 
@@ -160,6 +173,7 @@ async def lookup_gstin(gstin: str, db: AsyncSession = Depends(get_db)):
                 "address": existing_client.address or "",
                 "state": (existing_client.state or fallback_state).upper(),
                 "stateCode": state_code,
+                "phone": existing_client.phone or "",
                 "status": "Saved Client",
             }
     except Exception:
@@ -169,10 +183,11 @@ async def lookup_gstin(gstin: str, db: AsyncSession = Depends(get_db)):
     try:
         if not _gstin_cache_ready:
             await db.execute(_CREATE_GSTIN_CACHE_SQL)
+            await db.execute(text("ALTER TABLE gstin_cache ADD COLUMN IF NOT EXISTS phone VARCHAR(40) DEFAULT ''"))
             await db.commit()
             _gstin_cache_ready = True
         cache_res = await db.execute(
-            text("SELECT name, legal_name, trade_name, address, state, state_code, status FROM gstin_cache WHERE gstin = :g"),
+            text("SELECT name, legal_name, trade_name, address, state, state_code, phone, status FROM gstin_cache WHERE gstin = :g"),
             {"g": clean},
         )
         cached = cache_res.first()
@@ -188,7 +203,8 @@ async def lookup_gstin(gstin: str, db: AsyncSession = Depends(get_db)):
                 "address": cached[3] or "",
                 "state": cached[4] or fallback_state,
                 "stateCode": cached[5] or state_code,
-                "status": cached[6] or "",
+                "phone": cached[6] or "",
+                "status": cached[7] or "",
             }
     except Exception:
         pass
@@ -252,8 +268,8 @@ async def lookup_gstin(gstin: str, db: AsyncSession = Depends(get_db)):
     try:
         await db.execute(
             text("""
-                INSERT INTO gstin_cache (gstin, name, legal_name, trade_name, address, state, state_code, status, source, updated_at)
-                VALUES (:gstin, :name, :legal_name, :trade_name, :address, :state, :state_code, :status, :source, now())
+                INSERT INTO gstin_cache (gstin, name, legal_name, trade_name, address, state, state_code, phone, status, source, updated_at)
+                VALUES (:gstin, :name, :legal_name, :trade_name, :address, :state, :state_code, :phone, :status, :source, now())
                 ON CONFLICT (gstin) DO UPDATE SET
                     name = EXCLUDED.name,
                     legal_name = EXCLUDED.legal_name,
@@ -261,6 +277,7 @@ async def lookup_gstin(gstin: str, db: AsyncSession = Depends(get_db)):
                     address = EXCLUDED.address,
                     state = EXCLUDED.state,
                     state_code = EXCLUDED.state_code,
+                    phone = EXCLUDED.phone,
                     status = EXCLUDED.status,
                     source = EXCLUDED.source,
                     updated_at = now()
@@ -273,6 +290,7 @@ async def lookup_gstin(gstin: str, db: AsyncSession = Depends(get_db)):
                 "address": normalized["address"],
                 "state": normalized["state"],
                 "state_code": normalized["stateCode"],
+                "phone": normalized.get("phone", ""),
                 "status": normalized["status"],
                 "source": provider,
             },

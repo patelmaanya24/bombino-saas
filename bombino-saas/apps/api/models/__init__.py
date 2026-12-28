@@ -62,6 +62,7 @@ class Client(Base):
     address = Column(Text, nullable=True)
     state = Column(String(80), nullable=True)
     gstin = Column(String(30), nullable=True)
+    phone = Column(String(40), nullable=True, default="")
     rate_per_sqm = Column(Float, nullable=True)
     total_rate = Column(Float, nullable=True)
     felt_code = Column(String(80), nullable=True)

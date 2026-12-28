@@ -110,7 +110,7 @@ SELECT json_build_object(
     ), '[]'::json),
     'clients', COALESCE((
         SELECT json_agg(row_to_json(t)) FROM (
-            SELECT id, client_type, name, address, state, gstin,
+            SELECT id, client_type, name, address, state, gstin, phone,
                    rate_per_sqm AS "ratePerSqm", total_rate AS "totalRate",
                    felt_code AS "feltCode", product_rates AS "productRates"
             FROM clients WHERE is_deleted = false ORDER BY created_at ASC
@@ -188,6 +188,7 @@ def _normalize_client_row(c: dict) -> dict:
         "address": c.get("address") or "",
         "state": c.get("state") or "",
         "gstin": c.get("gstin") or "",
+        "phone": c.get("phone") or "",
         "productRates": c.get("productRates") or [],
     }
     if c.get("ratePerSqm") is not None:
@@ -206,7 +207,7 @@ SELECT md5(
     COALESCE((SELECT COUNT(*)::text || ':' || COALESCE(SUM(hashtext(id || status || reversed::text || total_price::text || customer || COALESCE(gstin, '') || COALESCE(extra_data::text, ''))), 0)::text FROM orders), '') || '|' ||
     COALESCE((SELECT COUNT(*)::text || ':' || COALESCE(SUM(hashtext(id || customer || total_price::text || COALESCE(code, '') || COALESCE(date, ''))), 0)::text FROM bills), '') || '|' ||
     COALESCE((SELECT COUNT(*)::text || ':' || COALESCE(SUM(hashtext(id || total_price::text || COALESCE(extra_data::text, ''))), 0)::text FROM quotations), '') || '|' ||
-    COALESCE((SELECT COUNT(*) FILTER (WHERE is_deleted = false)::text || ':' || COALESCE(SUM(hashtext(id || name || COALESCE(product_rates::text, ''))), 0)::text FROM clients), '') || '|' ||
+    COALESCE((SELECT COUNT(*) FILTER (WHERE is_deleted = false)::text || ':' || COALESCE(SUM(hashtext(id || name || COALESCE(phone, '') || COALESCE(product_rates::text, ''))), 0)::text FROM clients), '') || '|' ||
     COALESCE((SELECT COUNT(*)::text || ':' || COUNT(*) FILTER (WHERE read = true)::text FROM notifications), '') || '|' ||
     COALESCE((SELECT COUNT(*) FILTER (WHERE is_active = true)::text || ':' || COALESCE(SUM(hashtext(id || name || role)), 0)::text FROM users), '') || '|' ||
     COALESCE((SELECT COUNT(*) FILTER (WHERE is_deleted = false)::text || ':' || COALESCE(SUM(hashtext(id || name || COALESCE(hsn, '') || category)), 0)::text FROM products), '')
@@ -217,6 +218,7 @@ SELECT md5(
 @app.get(f"{settings.API_V1_STR}/sync-token", summary="Lightweight change token for smart polling")
 async def get_sync_token(db: AsyncSession = Depends(get_db)):
     await products.ensure_products_table_and_seed(db)
+    await clients.ensure_clients_phone_column(db)
     token = (await db.execute(_SYNC_TOKEN_SQL)).scalar_one()
     return {"token": token}
 
@@ -224,6 +226,7 @@ async def get_sync_token(db: AsyncSession = Depends(get_db)):
 @app.get(f"{settings.API_V1_STR}/state", summary="Bootstrap full inventory state")
 async def get_full_state(db: AsyncSession = Depends(get_db)):
     await products.ensure_products_table_and_seed(db)
+    await clients.ensure_clients_phone_column(db)
     payload = (await db.execute(_STATE_SQL)).scalar_one()
     raw_clients = payload.get("clients") or []
     return {

@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, text
 from typing import List, Optional
 from pydantic import BaseModel, Field
 import uuid
@@ -10,6 +10,18 @@ from models import Client
 
 router = APIRouter()
 
+_clients_phone_ready = False
+
+
+async def ensure_clients_phone_column(db: AsyncSession) -> None:
+    """Idempotently add the phone column to clients on existing databases."""
+    global _clients_phone_ready
+    if _clients_phone_ready:
+        return
+    await db.execute(text("ALTER TABLE clients ADD COLUMN IF NOT EXISTS phone VARCHAR(40) DEFAULT ''"))
+    await db.commit()
+    _clients_phone_ready = True
+
 
 class ClientPayload(BaseModel):
     id: Optional[str] = None
@@ -18,6 +30,7 @@ class ClientPayload(BaseModel):
     address: Optional[str] = ""
     state: Optional[str] = ""
     gstin: Optional[str] = ""
+    phone: Optional[str] = ""
     ratePerSqm: Optional[float] = None
     totalRate: Optional[float] = None
     feltCode: Optional[str] = None
@@ -29,6 +42,7 @@ class ClientUpdate(BaseModel):
     address: Optional[str] = None
     state: Optional[str] = None
     gstin: Optional[str] = None
+    phone: Optional[str] = None
     ratePerSqm: Optional[float] = None
     totalRate: Optional[float] = None
     feltCode: Optional[str] = None
@@ -42,6 +56,7 @@ def _serialize_client(c: Client) -> dict:
         "address": c.address or "",
         "state": c.state or "",
         "gstin": c.gstin or "",
+        "phone": c.phone or "",
         "productRates": c.product_rates or [],
     }
     if c.rate_per_sqm is not None:
@@ -55,6 +70,7 @@ def _serialize_client(c: Client) -> dict:
 
 @router.get("/", summary="List clients grouped or filtered by type")
 async def list_clients(type: Optional[str] = None, db: AsyncSession = Depends(get_db)):
+    await ensure_clients_phone_column(db)
     query = select(Client).where(Client.is_deleted == False).order_by(Client.created_at.asc())
     if type:
         query = query.where(Client.client_type == type)
@@ -71,6 +87,7 @@ async def list_clients(type: Optional[str] = None, db: AsyncSession = Depends(ge
 
 @router.post("/", status_code=201, summary="Create a client")
 async def create_client(payload: ClientPayload, db: AsyncSession = Depends(get_db)):
+    await ensure_clients_phone_column(db)
     client = Client(
         id=payload.id or str(uuid.uuid4()),
         client_type=payload.clientType.lower(),
@@ -78,6 +95,7 @@ async def create_client(payload: ClientPayload, db: AsyncSession = Depends(get_d
         address=payload.address,
         state=payload.state,
         gstin=payload.gstin,
+        phone=(payload.phone or "").strip(),
         rate_per_sqm=payload.ratePerSqm,
         total_rate=payload.totalRate,
         felt_code=payload.feltCode,
@@ -91,6 +109,7 @@ async def create_client(payload: ClientPayload, db: AsyncSession = Depends(get_d
 
 @router.patch("/{client_id}", summary="Update a client")
 async def update_client(client_id: str, payload: ClientUpdate, db: AsyncSession = Depends(get_db)):
+    await ensure_clients_phone_column(db)
     result = await db.execute(select(Client).where(Client.id == client_id, Client.is_deleted == False))
     client = result.scalar_one_or_none()
     if not client:
@@ -104,6 +123,8 @@ async def update_client(client_id: str, payload: ClientUpdate, db: AsyncSession 
         client.state = payload.state
     if payload.gstin is not None:
         client.gstin = payload.gstin
+    if payload.phone is not None:
+        client.phone = payload.phone.strip()
     if payload.ratePerSqm is not None:
         client.rate_per_sqm = payload.ratePerSqm
     if payload.totalRate is not None:

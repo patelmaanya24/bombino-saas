@@ -2811,7 +2811,7 @@
                 <th>State</th>
                 <th>GSTIN</th>
                 <th>Product</th>
-                <th>Custom Rate</th>
+                <th>Mo. Number</th>
                 <th style="width:90px; text-align:center;">Actions</th>
               </tr>
             </thead>
@@ -3169,10 +3169,11 @@
           <div class="fgrp"><label class="flbl" for="oGstin">GSTIN No. (Optional)</label>
             <div style="display:flex;gap:4px;">
               <input class="finp" id="oGstin" placeholder="Optional — leave blank if N/A" style="flex:1;min-width:0;" autocorrect="off" autocapitalize="characters" spellcheck="false">
-              <button type="button" class="btn-outline" style="padding:4px 8px;font-size:11px;white-space:nowrap;flex-shrink:0;" onclick="fetchGstinDetails({ gstinId:'oGstin', nameId:'oCust', addrId:'oAddr', stateId:'oState', statusId:'oGstinStatus', btnEl:this })">Fetch</button>
+              <button type="button" class="btn-outline" style="padding:4px 8px;font-size:11px;white-space:nowrap;flex-shrink:0;" onclick="fetchGstinDetails({ gstinId:'oGstin', nameId:'oCust', addrId:'oAddr', stateId:'oState', phoneId:'oPhone', statusId:'oGstinStatus', btnEl:this })">Fetch</button>
             </div>
             <div id="oGstinStatus" style="font-size:10.5px;margin-top:2px;display:none;"></div>
           </div>
+          <div class="fgrp"><label class="flbl" for="oPhone">Mo. Number</label><input class="finp" id="oPhone" type="tel" placeholder="e.g. 9825023997"></div>
         </div>
 
         <!-- Billing Company selector -->
@@ -3371,10 +3372,11 @@
           <div class="fgrp"><label class="flbl" for="cGstin">GSTIN No. (Optional)</label>
             <div style="display:flex;gap:4px;">
               <input class="finp" id="cGstin" placeholder="e.g. 24AAAAA0000A1Z5" style="flex:1;min-width:0;" autocorrect="off" autocapitalize="characters" spellcheck="false">
-              <button type="button" class="btn-outline" style="padding:4px 8px;font-size:11px;white-space:nowrap;flex-shrink:0;" onclick="fetchGstinDetails({ gstinId:'cGstin', nameId:'cName', addrId:'cAddr', stateId:'cState', statusId:'cGstinStatus', btnEl:this })">Fetch</button>
+              <button type="button" class="btn-outline" style="padding:4px 8px;font-size:11px;white-space:nowrap;flex-shrink:0;" onclick="fetchGstinDetails({ gstinId:'cGstin', nameId:'cName', addrId:'cAddr', stateId:'cState', phoneId:'cPhone', statusId:'cGstinStatus', btnEl:this })">Fetch</button>
             </div>
             <div id="cGstinStatus" style="font-size:10.5px;margin-top:2px;display:none;"></div>
           </div>
+          <div class="fgrp"><label class="flbl" for="cPhone">Mo. Number</label><input class="finp" id="cPhone" type="tel" placeholder="e.g. 9825023997"></div>
           
           <div class="fgrp" style="grid-column:1 / -1;">
             <label class="flbl">Category *</label>
@@ -3692,7 +3694,7 @@
       lookupGstin: (gstin) => _apiFetch(`/gstin/${encodeURIComponent(gstin)}`),
     };
 
-    async function fetchGstinDetails({ gstinId, nameId, addrId, stateId, statusId, btnEl }) {
+    async function fetchGstinDetails({ gstinId, nameId, addrId, stateId, phoneId, statusId, btnEl }) {
       const gstEl = document.getElementById(gstinId);
       const stEl = statusId ? document.getElementById(statusId) : null;
       const showStatus = (text, color) => {
@@ -3728,6 +3730,7 @@
           setVal(nameId, data.name || data.legalName || data.tradeName);
           setVal(addrId, data.address);
           setVal(stateId, data.state);
+          setVal(phoneId, data.phone);
           const statusTag = data.status ? ` · Status: ${data.status}` : '';
           showStatus(`Fetched from GST registry${statusTag}`, '#15803d');
         } else {
@@ -4697,6 +4700,7 @@
       document.getElementById('eoAddr').value = o.address || '';
       document.getElementById('eoState').value = o.state || '';
       document.getElementById('eoGstin').value = o.gstin || '';
+      if (document.getElementById('eoPhone')) document.getElementById('eoPhone').value = o.phone || '';
       document.getElementById('eoCode').value = o.code || '';
       document.getElementById('eoY').value = o.y != null ? o.y : '';
       document.getElementById('eoX').value = o.x != null ? o.x : '';
@@ -4808,6 +4812,7 @@
         address: document.getElementById('eoAddr').value.trim(),
         state: document.getElementById('eoState').value.trim(),
         gstin: document.getElementById('eoGstin').value.trim(),
+        phone: (document.getElementById('eoPhone')?.value || '').trim(),
         code: document.getElementById('eoCode').value.trim(),
         y: yVal !== '' ? parseFloat(yVal) : null,
         x: xVal !== '' ? parseFloat(xVal) : null,
@@ -5189,8 +5194,9 @@
 
       clients.forEach(c => {
         const rates = c.productRates || [];
-        const baseMatch = !cq || `${c.name || ''} ${c.address || ''} ${c.state || ''} ${c.gstin || ''} ${rates.map(pr => getProductLabel(pr.productId)).join(' ')}`.toLowerCase().includes(cq);
+        const baseMatch = !cq || `${c.name || ''} ${c.address || ''} ${c.state || ''} ${c.gstin || ''} ${c.phone || ''} ${rates.map(pr => getProductLabel(pr.productId)).join(' ')}`.toLowerCase().includes(cq);
         if (!baseMatch) return;
+        const phoneCell = c.phone ? _escHtml(c.phone) : '&mdash;';
         if (!rates.length) {
           if (!prodFilter) {
             rows.push(`<tr>
@@ -5199,7 +5205,7 @@
               <td style="font-size:12px;color:#555">${c.state || '&mdash;'}</td>
               <td class="dim-mono" style="font-size:12px">${c.gstin || '&mdash;'}</td>
               <td style="font-size:12px;color:#999"><em>No products</em></td>
-              <td class="dim-mono">&mdash;</td>
+              <td class="dim-mono">${phoneCell}</td>
               <td style="text-align:center;">
                 <div style="display:flex;gap:4px;justify-content:center;">
                   <button class="btn-eye" onclick="editClient('${_clientActiveCategory}','${c.id}')" title="Edit">&#9998;</button>
@@ -5213,14 +5219,13 @@
             if (prodFilter && pr.productId !== prodFilter) return;
             const prod = getProductById(pr.productId);
             const prodName = prod ? prod.name : pr.productId;
-            const unitLabel = pr.unit === 'pc' ? '/pc' : '/m²';
             rows.push(`<tr>
               <td><strong>${c.name}</strong></td>
               <td style="font-size:12px;color:#555">${c.address || '&mdash;'}</td>
               <td style="font-size:12px;color:#555">${c.state || '&mdash;'}</td>
               <td class="dim-mono" style="font-size:12px">${c.gstin || '&mdash;'}</td>
               <td style="font-size:12px;font-weight:500;color:var(--g800);">${prodName}</td>
-              <td class="dim-mono" style="font-weight:600;">&#8377;${(pr.rate || 0).toFixed(2)}${unitLabel}</td>
+              <td class="dim-mono" style="font-weight:600;">${phoneCell}</td>
               <td style="text-align:center;">
                 <div style="display:flex;gap:4px;justify-content:center;">
                   <button class="btn-eye" onclick="editClient('${_clientActiveCategory}','${c.id}')" title="Edit">&#9998;</button>
@@ -5254,6 +5259,7 @@
       document.getElementById('cAddr').value = '';
       document.getElementById('cState').value = '';
       document.getElementById('cGstin').value = '';
+      if (document.getElementById('cPhone')) document.getElementById('cPhone').value = '';
       document.getElementById('cProductRatesList').innerHTML = '';
       document.getElementById('clientErr').style.display = 'none';
 
@@ -5265,6 +5271,7 @@
           document.getElementById('cAddr').value = c.address || '';
           document.getElementById('cState').value = c.state || '';
           document.getElementById('cGstin').value = c.gstin || '';
+          if (document.getElementById('cPhone')) document.getElementById('cPhone').value = c.phone || '';
           (c.productRates || []).forEach(pr => {
             addClientProductRateRow(pr.productId, pr.rate, pr.unit);
           });
@@ -5369,6 +5376,7 @@
       const addr = document.getElementById('cAddr').value.trim();
       const state = document.getElementById('cState').value.trim();
       const gstin = document.getElementById('cGstin').value.trim();
+      const phone = (document.getElementById('cPhone')?.value || '').trim();
       const errEl = document.getElementById('clientErr');
       const cat = _clientModalType;
       const catKey = cat === 'Felt' ? 'felts' : 'rolls';
@@ -5389,11 +5397,11 @@
       if (_clientEditId) {
         const c = inv.clients[catKey].find(x => x.id === _clientEditId);
         if (!c) { closeClientModal(); return; }
-        const prev = { name: c.name, address: c.address, state: c.state, gstin: c.gstin, productRates: c.productRates };
-        c.name = name; c.address = addr; c.state = state; c.gstin = gstin; c.productRates = productRates;
+        const prev = { name: c.name, address: c.address, state: c.state, gstin: c.gstin, phone: c.phone, productRates: c.productRates };
+        c.name = name; c.address = addr; c.state = state; c.gstin = gstin; c.phone = phone; c.productRates = productRates;
         closeClientModal(); renderClients();
         try {
-          const updated = await api.updateClient(c.id, { name, address: addr, state, gstin, productRates });
+          const updated = await api.updateClient(c.id, { name, address: addr, state, gstin, phone, productRates });
           if (updated) Object.assign(c, updated);
         } catch (err) {
           Object.assign(c, prev);
@@ -5404,7 +5412,7 @@
       } else {
         const newClient = {
           id: (cat === 'Felt' ? 'fc' : 'rc') + Date.now(),
-          name, address: addr, state, gstin, productRates
+          name, address: addr, state, gstin, phone, productRates
         };
         inv.clients[catKey].push(newClient);
         closeClientModal(); renderClients();
@@ -5719,6 +5727,7 @@
       document.getElementById('oAddr').value = '';
       document.getElementById('oState').value = '';
       document.getElementById('oGstin').value = '';
+      if (document.getElementById('oPhone')) document.getElementById('oPhone').value = '';
       document.getElementById('oPrice').value = '0';
       document.getElementById('oY').value = '0';
       document.getElementById('oX').value = '0';
@@ -5914,6 +5923,7 @@
       document.getElementById('oAddr').value = client.address || '';
       document.getElementById('oState').value = client.state || '';
       document.getElementById('oGstin').value = client.gstin || '';
+      if (document.getElementById('oPhone')) document.getElementById('oPhone').value = client.phone || '';
       ['oCust', 'oAddr', 'oState', 'oGstin'].forEach(fid => {
         const el = document.getElementById(fid);
         el.readOnly = true;
@@ -6064,6 +6074,7 @@
       const address = document.getElementById('oAddr').value.trim();
       const state = document.getElementById('oState').value.trim();
       const gstin = document.getElementById('oGstin').value.trim();
+      const phone = (document.getElementById('oPhone')?.value || '').trim();
       const errEl = document.getElementById('orderErr');
       const showErr = m => { errEl.textContent = m; errEl.style.display = 'block'; };
 
@@ -6088,7 +6099,7 @@
       const allCodes = pendingOrderItems.map(it => it.code).filter(Boolean).join(', ');
       const orderData = {
         id: 'ORD-' + Date.now().toString().slice(-6),
-        customer, address, state, gstin,
+        customer, address, state, gstin, phone,
         type: primaryType,
         // billingCompany = user-chosen company for the invoice letterhead
         // company = kept for backward-compat (still reflects item source company)
@@ -6738,6 +6749,7 @@
       document.getElementById('qAddr').value = '';
       document.getElementById('qState').value = '';
       document.getElementById('qGstin').value = '';
+      if (document.getElementById('qPhone')) document.getElementById('qPhone').value = '';
       document.getElementById('qPrice').value = '0';
       document.getElementById('qY').value = '0';
       document.getElementById('qX').value = '0';
@@ -6791,6 +6803,7 @@
       document.getElementById('qAddr').value = client.address || '';
       document.getElementById('qState').value = client.state || '';
       document.getElementById('qGstin').value = client.gstin || '';
+      if (document.getElementById('qPhone')) document.getElementById('qPhone').value = client.phone || '';
       
       const prodId = document.getElementById('qProductSel')?.value;
       const customRate = getClientProductRate(isRollCat ? 'Roll' : 'Felt', clientId, prodId);
@@ -7029,6 +7042,7 @@
       const address = document.getElementById('qAddr').value.trim();
       const state = document.getElementById('qState').value.trim();
       const gstin = document.getElementById('qGstin').value.trim();
+      const phone = (document.getElementById('qPhone')?.value || '').trim();
       const errEl = document.getElementById('quotErr');
       const showErr = m => { errEl.textContent = m; errEl.style.display = 'block'; };
       const company = document.querySelector('input[name="qCompany"]:checked')?.value || 'Bombino';
@@ -7052,7 +7066,7 @@
       const genDocDate = _formatDocDate(date);
       const quotData = {
         id: quotId,
-        customer, address, state, gstin,
+        customer, address, state, gstin, phone,
         type: primaryType,
         company,
         date,
@@ -7145,6 +7159,7 @@
       document.getElementById('eqId').value = q.id;
       document.getElementById('eqCust').value = q.customer || '';
       document.getElementById('eqGstin').value = q.gstin || '';
+      if (document.getElementById('eqPhone')) document.getElementById('eqPhone').value = q.phone || '';
       document.getElementById('eqErr').style.display = 'none';
       const tbody = document.getElementById('eqItemsBody');
       const items = q.items || [];
@@ -7176,6 +7191,7 @@
       const customer = document.getElementById('eqCust').value.trim();
       if (!customer) return showErr('Customer name is required.');
       const gstin = document.getElementById('eqGstin').value.trim();
+      const phone = (document.getElementById('eqPhone')?.value || '').trim();
 
       const origItems = q.items || [];
       const rowEls = document.querySelectorAll('#eqItemsBody tr');
@@ -7190,8 +7206,8 @@
       const btn = document.getElementById('eqSaveBtn');
       btn.disabled = true;
       try {
-        const updated = await api.updateQuotation(q.id, { customer, gstin, items: updatedItems, totalPrice });
-        Object.assign(q, updated || { customer, gstin, items: updatedItems, totalPrice });
+        const updated = await api.updateQuotation(q.id, { customer, gstin, phone, items: updatedItems, totalPrice });
+        Object.assign(q, updated || { customer, gstin, phone, items: updatedItems, totalPrice });
         closeEditQuotModal();
         renderQuotations();
       } catch (err) {
@@ -7752,12 +7768,12 @@
 
       const qoutNo = order.id.replace('ORD-', '');
 
-      // Parse and clean phone/mobile numbers from address if any
+      // Parse and clean phone/mobile numbers from address if any; prefer saved order.phone
       let addressCleaned = (order.address || '').trim();
-      let mobileLine = '';
+      let mobileLine = (order.phone || '').trim();
       const mobileMatch = addressCleaned.match(/(?:MO|Mob|Mobile|Phone|PH|Ph|MO\s*:\s*)\s*[:\-]?\s*([0-9\s,\/\+]+)/i);
       if (mobileMatch) {
-        mobileLine = mobileMatch[1].trim();
+        if (!mobileLine) mobileLine = mobileMatch[1].trim();
         addressCleaned = addressCleaned.replace(mobileMatch[0], '').trim();
         addressCleaned = addressCleaned.replace(/^,\s*|,\s*$/g, '').trim();
       }
@@ -9093,10 +9109,11 @@
           <div class="fgrp"><label class="flbl" for="qGstin">GSTIN No. (Optional)</label>
             <div style="display:flex;gap:4px;">
               <input class="finp" id="qGstin" placeholder="Optional — leave blank if N/A" style="flex:1;min-width:0;" autocorrect="off" autocapitalize="characters" spellcheck="false">
-              <button type="button" class="btn-outline" style="padding:4px 8px;font-size:11px;white-space:nowrap;flex-shrink:0;" onclick="fetchGstinDetails({ gstinId:'qGstin', nameId:'qCust', addrId:'qAddr', stateId:'qState', statusId:'qGstinStatus', btnEl:this })">Fetch</button>
+              <button type="button" class="btn-outline" style="padding:4px 8px;font-size:11px;white-space:nowrap;flex-shrink:0;" onclick="fetchGstinDetails({ gstinId:'qGstin', nameId:'qCust', addrId:'qAddr', stateId:'qState', phoneId:'qPhone', statusId:'qGstinStatus', btnEl:this })">Fetch</button>
             </div>
             <div id="qGstinStatus" style="font-size:10.5px;margin-top:2px;display:none;"></div>
           </div>
+          <div class="fgrp"><label class="flbl" for="qPhone">Mo. Number</label><input class="finp" id="qPhone" type="tel" placeholder="e.g. 9825023997"></div>
         </div>
 
         <!-- Divider -->
@@ -9383,10 +9400,11 @@
             <div class="fgrp"><label class="flbl" for="eoGstin">GSTIN No. (Optional)</label>
               <div style="display:flex;gap:4px;">
                 <input class="finp" id="eoGstin" placeholder="Optional" style="flex:1;min-width:0;" autocorrect="off" autocapitalize="characters" spellcheck="false">
-                <button type="button" class="btn-outline" style="padding:4px 8px;font-size:11px;white-space:nowrap;flex-shrink:0;" onclick="fetchGstinDetails({ gstinId:'eoGstin', nameId:'eoCust', addrId:'eoAddr', stateId:'eoState', statusId:'eoGstinStatus', btnEl:this })">Fetch</button>
+                <button type="button" class="btn-outline" style="padding:4px 8px;font-size:11px;white-space:nowrap;flex-shrink:0;" onclick="fetchGstinDetails({ gstinId:'eoGstin', nameId:'eoCust', addrId:'eoAddr', stateId:'eoState', phoneId:'eoPhone', statusId:'eoGstinStatus', btnEl:this })">Fetch</button>
               </div>
               <div id="eoGstinStatus" style="font-size:10.5px;margin-top:2px;display:none;"></div>
             </div>
+            <div class="fgrp"><label class="flbl" for="eoPhone">Mo. Number</label><input class="finp" id="eoPhone" type="tel" placeholder="e.g. 9825023997"></div>
           </div>
           <div class="fg">
             <div class="fgrp"><label class="flbl" for="eoCode">Code / Felt Dimensions</label><input class="finp" id="eoCode"></div>
@@ -9498,10 +9516,11 @@
             <div class="fgrp"><label class="flbl" for="eqGstin">GSTIN No. (Optional)</label>
               <div style="display:flex;gap:4px;">
                 <input class="finp" id="eqGstin" placeholder="Optional" style="flex:1;min-width:0;" autocorrect="off" autocapitalize="characters" spellcheck="false">
-                <button type="button" class="btn-outline" style="padding:4px 8px;font-size:11px;white-space:nowrap;flex-shrink:0;" onclick="fetchGstinDetails({ gstinId:'eqGstin', nameId:'eqCust', statusId:'eqGstinStatus', btnEl:this })">Fetch</button>
+                <button type="button" class="btn-outline" style="padding:4px 8px;font-size:11px;white-space:nowrap;flex-shrink:0;" onclick="fetchGstinDetails({ gstinId:'eqGstin', nameId:'eqCust', phoneId:'eqPhone', statusId:'eqGstinStatus', btnEl:this })">Fetch</button>
               </div>
               <div id="eqGstinStatus" style="font-size:10.5px;margin-top:2px;display:none;"></div>
             </div>
+            <div class="fgrp"><label class="flbl" for="eqPhone">Mo. Number</label><input class="finp" id="eqPhone" type="tel" placeholder="e.g. 9825023997"></div>
           </div>
           <div class="tbl-scroll" tabindex="0" role="region" aria-label="Edit quotation items">
             <table style="width:100%;font-size:12px;border-collapse:collapse;">
