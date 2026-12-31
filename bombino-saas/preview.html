@@ -4776,6 +4776,8 @@
         const isSold = statusStr.includes('sold') && !statusStr.includes('cancel') && !statusStr.includes('in stock');
         const note = cells[3] || '';
         const date = cells[4] || '';
+        const rawPrice = (cells[5] || '').replace(/[₹,\s]/g, '');
+        const price = rawPrice && !isNaN(parseFloat(rawPrice)) ? Math.max(0, parseFloat(rawPrice)) : 0;
         rows.push({
           lotCode,
           feltCode,
@@ -4785,7 +4787,9 @@
           units: isSold ? 0 : 1,
           isSold,
           note,
+          clientName: isSold ? note : '',
           date,
+          price,
         });
       }
       rows.sort((a, b) => a.seq - b.seq);
@@ -4861,18 +4865,39 @@
         ${mismatchCount ? `<span style="color:#b45309;font-weight:700;">&#9888; ${mismatchCount} unmatched</span>` : ''}
       `;
 
+      const createOrders = !!document.getElementById('fbsCreateOrders')?.checked && effectiveMode === 'create';
+      const savedClientsList = Array.isArray(inv.clients) ? inv.clients : [];
+      const _matchClientPreview = (raw) => {
+        const clean = String(raw || '').trim();
+        if (!clean || clean === '—' || clean === '-') return null;
+        const low = clean.toLowerCase();
+        const exact = savedClientsList.find(c => (c.name || '').trim().toLowerCase() === low);
+        if (exact) return exact;
+        const base = clean.split('(')[0].trim().toLowerCase();
+        return base ? (savedClientsList.find(c => (c.name || '').trim().toLowerCase() === base) || null) : null;
+      };
+
       document.getElementById('fbsPreviewBody').innerHTML = rows.map(r => {
         const pill = r.isSold
           ? '<span class="pi-pill sold-out">Sold</span>'
           : '<span class="pi-pill in-stock">In Stock</span>';
-        const matchCell = effectiveMode === 'reorder'
-          ? (matchNoteBySeq[r.seq] || '—')
-          : 'New 1 pc';
+        let matchCell;
+        if (effectiveMode === 'reorder') {
+          matchCell = _escHtml(matchNoteBySeq[r.seq] || '—');
+        } else if (r.isSold && createOrders && r.clientName && r.clientName !== '—' && r.clientName !== '-') {
+          const mc = _matchClientPreview(r.clientName);
+          const priceTag = r.price > 0 ? ` · ₹${r.price.toFixed(0)}` : ' · ₹0';
+          matchCell = mc
+            ? `<span style="color:#15803d;font-weight:700;">✓ ${_escHtml(mc.name)}</span>${_escHtml(priceTag)}`
+            : `Order: ${_escHtml(r.clientName.split('(')[0].trim())}${_escHtml(priceTag)}`;
+        } else {
+          matchCell = 'New 1 pc';
+        }
         return `<tr style="border-top:1px solid var(--g200);">
           <td style="padding:4px 8px;font-family:'Courier Prime',monospace;font-weight:700;">${_escHtml(lotCode)}-${_escHtml(r.feltCode)}</td>
           <td style="padding:4px 8px;">${_escHtml(r.code)}</td>
           <td style="padding:4px 8px;">${pill}</td>
-          <td style="padding:4px 8px;font-size:11px;color:var(--g600);">${_escHtml(matchCell)}</td>
+          <td style="padding:4px 8px;font-size:11px;color:var(--g600);">${matchCell}</td>
         </tr>`;
       }).join('');
 
@@ -4903,23 +4928,45 @@
           company,
           productId,
           mode,
-          rows: _fbsParsedRows.map(r => ({ feltCode: r.feltCode, code: r.code, units: r.units })),
+          createOrdersForSold: !!document.getElementById('fbsCreateOrders')?.checked,
+          rows: _fbsParsedRows.map(r => ({
+            feltCode: r.feltCode,
+            code: r.code,
+            units: r.units,
+            clientName: r.clientName || '',
+            saleDate: r.date || '',
+            price: r.price || 0,
+            note: r.note || '',
+          })),
         });
-        // Merge updated/created felts into local state immediately
+        // Merge updated/created felts, orders, and bills into local state immediately
         if (Array.isArray(res?.felts)) {
           const byId = new Map(res.felts.map(f => [f.id, f]));
           inv.felts = inv.felts.map(f => byId.get(f.id) || f);
           const existingIds = new Set(inv.felts.map(f => f.id));
           res.felts.forEach(f => { if (!existingIds.has(f.id)) inv.felts.push(f); });
         }
+        if (Array.isArray(res?.orders) && res.orders.length) {
+          const oIds = new Set(inv.orders.map(o => o.id));
+          res.orders.forEach(o => { if (!oIds.has(o.id)) inv.orders.push(o); });
+        }
+        if (Array.isArray(res?.bills) && res.bills.length) {
+          const bIds = new Set(inv.bills.map(b => b.id));
+          res.bills.forEach(b => { if (!bIds.has(b.id)) inv.bills.push(b); });
+        }
         closeFeltBulkSyncModal();
         renderFelts();
         renderPurchaseInventory();
+        renderOrders();
+        renderBills();
         renderAll();
         const extra = (res?.unmatched && res.unmatched.length)
           ? ` (${res.unmatched.length} unmatched — check dimensions)`
           : '';
-        alert(`Lot ${lotCode} ${res?.mode === 'create' ? 'created' : 'reordered'}: ${res?.mode === 'create' ? res.created : res.updated} piece(s) updated.${extra}`);
+        const ordMsg = (res?.ordersCreated || res?.billsCreated)
+          ? ` · Created ${res.ordersCreated || 0} order(s) & ${res.billsCreated || 0} bill(s).`
+          : '';
+        alert(`Lot ${lotCode} ${res?.mode === 'create' ? 'created' : 'reordered'}: ${res?.mode === 'create' ? res.created : res.updated} piece(s) updated.${ordMsg}${extra}`);
       } catch (err) {
         showErr(err.message || 'Failed to sync felt lot.');
       } finally {
@@ -10201,8 +10248,13 @@
 
         <div class="fgrp">
           <label class="flbl" for="fbsInput">Paste Felt Table *</label>
-          <textarea class="finp" id="fbsInput" rows="7" placeholder="| Code | Dimensions | Status | Client / Note | Date |&#10;| 260731-1 | 4860 (16') × 1930 (76&quot;) × 10mm | In Stock | — | — |" style="font-family:'Courier Prime',monospace;font-size:11.5px;resize:vertical;"></textarea>
+          <textarea class="finp" id="fbsInput" rows="7" placeholder="| Code | Dimensions | Status | Client / Note | Date | Price (Optional) |&#10;| 260711-8 | 4860 (16') × 1930 (76&quot;) × 8mm | Sold | Fabrico | 05/10/26 | 18500 |" style="font-family:'Courier Prime',monospace;font-size:11.5px;resize:vertical;"></textarea>
         </div>
+
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--g700);cursor:pointer;">
+          <input type="checkbox" id="fbsCreateOrders" checked>
+          <span>Create <strong>Fulfilled Orders &amp; Bills</strong> for Sold pieces when creating a new lot <em>(auto-matches saved clients; optional 6th column = Price)</em></span>
+        </label>
 
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
           <div id="fbsSummary" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;"></div>

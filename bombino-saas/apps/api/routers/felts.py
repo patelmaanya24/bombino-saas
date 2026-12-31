@@ -334,6 +334,10 @@ class FeltBulkRow(BaseModel):
     feltCode: str
     code: str
     units: int = 1
+    clientName: Optional[str] = ""
+    saleDate: Optional[str] = ""
+    price: Optional[float] = 0.0
+    note: Optional[str] = ""
 
 
 class FeltBulkSyncPayload(BaseModel):
@@ -342,7 +346,26 @@ class FeltBulkSyncPayload(BaseModel):
     company: str = "TKB Impex"
     productId: Optional[str] = None
     mode: str = "auto"  # 'auto' | 'create' | 'reorder'
+    createOrdersForSold: bool = False
     rows: List[FeltBulkRow]
+
+
+def _match_client_for_import(raw_name: str, clients_list: list):
+    """Find a saved client matching raw_name (exact case-insensitive, or prefix before '(')."""
+    import re
+    clean = (raw_name or "").strip()
+    if not clean or clean in ("—", "-"):
+        return None
+    low = clean.lower()
+    for c in clients_list:
+        if (c.name or "").strip().lower() == low:
+            return c
+    base = re.split(r"\s*\(", clean)[0].strip().lower()
+    if base:
+        for c in clients_list:
+            if (c.name or "").strip().lower() == base:
+                return c
+    return None
 
 
 @router.post("/bulk-sync", summary="Create or reorder a felt lot from a parsed table")
@@ -366,7 +389,21 @@ async def bulk_sync_felt_lot(payload: FeltBulkSyncPayload, db: AsyncSession = De
     effective_mode = ("reorder" if existing else "create") if mode == "auto" else mode
 
     if effective_mode == "create":
+        from models import Client as ClientModel, Order as OrderModel, Bill as BillModel
+        from routers.orders import _serialize_order
+        from routers.bills import _serialize_bill
+        import re
+
+        saved_clients: list = []
+        if payload.createOrdersForSold:
+            c_res = await db.execute(select(ClientModel).where(ClientModel.is_deleted == False))
+            saved_clients = list(c_res.scalars().all())
+
+        company_val = (payload.company or "TKB Impex").strip()
         new_rows = []
+        new_orders = []
+        new_bills = []
+
         for idx, r in enumerate(payload.rows, start=1):
             fc = (r.feltCode or "").strip() or str(idx)
             dims = (r.code or "").strip()
@@ -377,7 +414,7 @@ async def bulk_sync_felt_lot(payload: FeltBulkSyncPayload, db: AsyncSession = De
                 id=f"lot_{lot_code}_{fc}_{uuid.uuid4().hex[:6]}",
                 code=dims,
                 felt_code=fc,
-                company=(payload.company or "TKB Impex").strip(),
+                company=company_val,
                 units=units,
                 product_id=payload.productId or None,
                 lot_code=lot_code,
@@ -385,6 +422,84 @@ async def bulk_sync_felt_lot(payload: FeltBulkSyncPayload, db: AsyncSession = De
             )
             db.add(felt)
             new_rows.append(felt)
+
+            if payload.createOrdersForSold and units == 0:
+                raw_client = (r.clientName or r.note or "").strip()
+                if raw_client and raw_client not in ("—", "-"):
+                    matched = _match_client_for_import(raw_client, saved_clients)
+                    cust_name = matched.name if matched else re.split(r"\s*\(", raw_client)[0].strip() or raw_client
+                    cust_addr = (matched.address or "") if matched else ""
+                    cust_state = (matched.state or "") if matched else ""
+                    cust_gstin = (matched.gstin or "") if matched else ""
+                    cust_phone = (matched.phone or "") if matched else ""
+                    price_val = max(0.0, float(r.price or 0.0))
+                    sale_date = (r.saleDate or payload.lotDate or "").strip()
+                    # Normalize date to DD-MM-YY for docFields if possible
+                    doc_date = sale_date
+                    m_iso = re.match(r"^(\d{4})-(\d{2})-(\d{2})", sale_date)
+                    m_dmy = re.match(r"^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})", sale_date)
+                    if m_iso:
+                        doc_date = f"{m_iso.group(3)}-{m_iso.group(2)}-{m_iso.group(1)[-2:]}"
+                    elif m_dmy:
+                        doc_date = f"{m_dmy.group(1).zfill(2)}-{m_dmy.group(2).zfill(2)}-{m_dmy.group(3)[-2:]}"
+
+                    order_id = f"IMP-{lot_code}-{fc}-{uuid.uuid4().hex[:4]}"
+                    bill_id = f"BILL-{order_id}"
+                    extra = {
+                        "source": "bulk_import",
+                        "docFields": {"i_invoiceDate": doc_date} if doc_date else {},
+                    }
+                    if cust_phone:
+                        extra["phone"] = cust_phone
+                    if raw_client != cust_name:
+                        extra["importNote"] = raw_client
+
+                    item_entry = {
+                        "type": "Felt",
+                        "itemId": felt.id,
+                        "code": dims,
+                        "feltCode": fc,
+                        "lotCode": lot_code,
+                        "units": 1,
+                        "totalPrice": price_val,
+                        "company": company_val,
+                        "productId": payload.productId or None,
+                    }
+                    order_obj = OrderModel(
+                        id=order_id,
+                        type="Felt",
+                        company=company_val,
+                        customer=cust_name,
+                        address=cust_addr,
+                        state=cust_state,
+                        gstin=cust_gstin,
+                        status="FULFILLED",
+                        items=[item_entry],
+                        felt_id=felt.id,
+                        code=dims,
+                        units=1,
+                        total_price=price_val,
+                        product_id=payload.productId or None,
+                        date=doc_date or sale_date,
+                        reversed=False,
+                        extra_data=extra,
+                    )
+                    bill_obj = BillModel(
+                        id=bill_id,
+                        type="Felt",
+                        customer=cust_name,
+                        address=cust_addr,
+                        code=dims,
+                        units=1,
+                        total_price=price_val,
+                        date=doc_date or sale_date,
+                        order_id=order_id,
+                    )
+                    db.add(order_obj)
+                    db.add(bill_obj)
+                    new_orders.append(order_obj)
+                    new_bills.append(bill_obj)
+
         await db.commit()
         new_rows.sort(key=_felt_sort_key)
         return {
@@ -392,8 +507,12 @@ async def bulk_sync_felt_lot(payload: FeltBulkSyncPayload, db: AsyncSession = De
             "lotCode": lot_code,
             "created": len(new_rows),
             "updated": 0,
+            "ordersCreated": len(new_orders),
+            "billsCreated": len(new_bills),
             "unmatched": [],
             "felts": [_serialize_felt(f) for f in new_rows],
+            "orders": [_serialize_order(o) for o in new_orders],
+            "bills": [_serialize_bill(b) for b in new_bills],
         }
 
     # Reorder existing lot in place so orders/bills/FKs stay intact
