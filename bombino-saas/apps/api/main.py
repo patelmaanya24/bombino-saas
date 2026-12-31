@@ -83,7 +83,12 @@ SELECT json_build_object(
             SELECT id, code, COALESCE(felt_code, '') AS "feltCode", company, units,
                    product_id AS "productId", lot_code AS "lotCode",
                    COALESCE(lot_date, '') AS "lotDate"
-            FROM felts WHERE is_deleted = false ORDER BY created_at ASC
+            FROM felts WHERE is_deleted = false
+            ORDER BY COALESCE(lot_code, '') ASC,
+                     CASE WHEN felt_code ~ '^[0-9]+$' THEN felt_code::int ELSE 2147483647 END ASC,
+                     COALESCE(felt_code, '') ASC,
+                     created_at ASC,
+                     id ASC
         ) t
     ), '[]'::json),
     'orders', COALESCE((

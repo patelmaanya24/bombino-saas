@@ -327,7 +327,7 @@ class TestNewEndpointsAndValidation(unittest.TestCase):
             self.assertEqual(resp_f.json()["lotDate"], "2026-12-31")
             self.assertEqual(resp_f.json()["feltCode"], "5")
 
-            # Batch auto-numbering starts from 1 per lot and increments per item
+            # Batch auto-expansion & unique sequential numbering per lot starting from 1
             empty_scalars = MagicMock()
             empty_scalars.scalars.return_value.all.return_value = []
             batch_db = AsyncMock()
@@ -337,14 +337,15 @@ class TestNewEndpointsAndValidation(unittest.TestCase):
             resp_b = client.post(
                 "/api/v1/felts/batch",
                 json=[
-                    {"code": "100x50", "company": "Bombino", "units": 2, "lotCode": "LOT-A", "lotDate": "2026-12-30"},
+                    {"code": "100x50", "company": "Bombino", "units": 3, "lotCode": "LOT-A", "lotDate": "2026-12-30"},
                     {"code": "120x60", "company": "Bombino", "units": 1, "lotCode": "LOT-A", "lotDate": "2026-12-30"},
-                    {"code": "200x80", "company": "TKB Impex", "units": 3, "lotCode": "LOT-B", "lotDate": "2026-12-30"},
+                    {"code": "200x80", "company": "TKB Impex", "units": 2, "lotCode": "LOT-B", "lotDate": "2026-12-30"},
                 ],
             )
             self.assertEqual(resp_b.status_code, 201)
             created = resp_b.json()
-            self.assertEqual([c["feltCode"] for c in created], ["1", "2", "1"])
+            self.assertEqual([c["feltCode"] for c in created], ["1", "2", "3", "4", "1", "2"])
+            self.assertEqual([c["units"] for c in created], [1, 1, 1, 1, 1, 1])
         finally:
             rolls_router._rolls_lot_date_ready = orig_r_ready
             felts_router._felts_lot_date_ready = orig_f_ready
