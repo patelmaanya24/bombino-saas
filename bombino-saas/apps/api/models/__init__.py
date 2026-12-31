@@ -60,7 +60,7 @@ class Client(Base):
     __tablename__ = "clients"
 
     id = Column(String(64), primary_key=True, default=_new_id)
-    client_type = Column(String(20), nullable=False)  # 'roll' | 'felt'
+    client_type = Column(String(20), nullable=False, default="general")  # unified general client
     name = Column(String(150), nullable=False)
     address = Column(Text, nullable=True)
     state = Column(String(80), nullable=True)

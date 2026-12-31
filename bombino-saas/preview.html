@@ -2782,21 +2782,14 @@
       <div class="sec" style="margin-bottom: 16px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; background:var(--g100); padding:12px 16px; border-radius:8px; border:1px solid var(--g300);">
           <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-            <div style="display:flex; align-items:center; gap:6px;">
-              <span style="font-weight:600; font-size:12px; color:var(--g700); text-transform:uppercase; letter-spacing:0.5px;">Category:</span>
-              <select class="finp" id="clientCatSelect" onchange="setClientCatFilter(this.value)" style="padding:5px 12px; font-size:12px; font-weight:600; background:#fff; cursor:pointer;">
-                <option value="Roll">Rolls &amp; Belts</option>
-                <option value="Felt">Felts</option>
-              </select>
-            </div>
-            <input type="search" class="finp" id="clientsSearch" placeholder="Search name, address, state, GSTIN, mobile..." oninput="renderClients()" style="min-width:220px;max-width:320px;padding:5px 10px;font-size:12px;background:#fff;">
+            <input type="search" class="finp" id="clientsSearch" placeholder="Search name, address, state, GSTIN, mobile..." oninput="renderClients()" style="min-width:240px;max-width:340px;padding:5px 10px;font-size:12px;background:#fff;">
           </div>
           <button class="btn btn-black" onclick="openClientModal()">+ Add Client</button>
         </div>
       </div>
 
       <div class="sec">
-        <div class="sec-head" id="clientTableTitle">Rolls & Belts Clients</div>
+        <div class="sec-head" id="clientTableTitle">Clients</div>
         <div class="tbl-scroll" tabindex="0" role="region" aria-label="Clients table">
           <table class="tbl">
             <thead>
@@ -3375,14 +3368,6 @@
             <div id="cGstinStatus" style="font-size:10.5px;margin-top:2px;display:none;"></div>
           </div>
           <div class="fgrp"><label class="flbl" for="cPhone">Mo. Number</label><input class="finp" id="cPhone" type="tel" placeholder="e.g. 9825023997"></div>
-          
-          <div class="fgrp" style="grid-column:1 / -1;">
-            <label class="flbl">Category *</label>
-            <div style="display:flex; gap:16px; margin-top:4px;">
-              <label style="font-size:13px; font-weight:500; cursor:pointer;"><input type="radio" name="cModalCat" value="Roll" checked onchange="onClientModalCatChange()"> Rolls & Belts</label>
-              <label style="font-size:13px; font-weight:500; cursor:pointer;"><input type="radio" name="cModalCat" value="Felt" onchange="onClientModalCatChange()"> Felts</label>
-            </div>
-          </div>
         </div>
         <div class="err-box" id="clientErr"></div>
       </div>
@@ -3585,7 +3570,7 @@
       orders: [],
       bills: [],
       quotations: [],
-      clients: { rolls: [], felts: [] },
+      clients: [],
       notifications: []
     };
     let _apiLoading = false;
@@ -3764,10 +3749,18 @@
           inv.orders = Array.isArray(data?.orders) ? data.orders : [];
           inv.bills = Array.isArray(data?.bills) ? data.bills : [];
           inv.quotations = Array.isArray(data?.quotations) ? data.quotations : [];
-          inv.clients = {
-            rolls: Array.isArray(data?.clients?.rolls) ? data.clients.rolls : [],
-            felts: Array.isArray(data?.clients?.felts) ? data.clients.felts : [],
-          };
+          if (Array.isArray(data?.clients)) {
+            inv.clients = data.clients;
+          } else if (data?.clients && (Array.isArray(data.clients.rolls) || Array.isArray(data.clients.felts))) {
+            const seenC = new Set();
+            inv.clients = [...(data.clients.rolls || []), ...(data.clients.felts || [])].filter(c => {
+              if (!c || seenC.has(c.id)) return false;
+              seenC.add(c.id);
+              return true;
+            });
+          } else {
+            inv.clients = [];
+          }
           inv.notifications = Array.isArray(data?.notifications) ? data.notifications : [];
           if (Array.isArray(data?.products) && data.products.length) {
             PRODUCTS = data.products;
@@ -3827,9 +3820,7 @@
     // ── CLIENT PRODUCT RATE HELPERS ──
     function getClientProductRate(type, clientId, productId) {
       if (!clientId || !productId) return null;
-      const isRoll = type !== 'Felt';
-      const clients = (isRoll ? inv.clients?.rolls : inv.clients?.felts) || [];
-      const client = clients.find(c => c.id === clientId);
+      const client = (Array.isArray(inv.clients) ? inv.clients : []).find(c => c.id === clientId);
       if (!client || !client.productRates) return null;
       const entry = client.productRates.find(pr => pr.productId === productId);
       return entry ? entry.rate : null;
@@ -3838,23 +3829,20 @@
     async function recordClientProductRate(type, clientInfo, productId, rate, unit) {
       if (!clientInfo || !clientInfo.name || !productId || !rate) return;
       const isRoll = type !== 'Felt';
-      const clients = isRoll ? inv.clients.rolls : inv.clients.felts;
+      const clients = Array.isArray(inv.clients) ? inv.clients : (inv.clients = []);
       // Find existing client by name (case-insensitive)
-      let client = clients.find(c => c.name.toLowerCase() === clientInfo.name.toLowerCase());
-      let isNew = false;
+      let client = clients.find(c => (c.name || '').toLowerCase() === clientInfo.name.toLowerCase());
       const targetUnit = unit || (isRoll ? 'sqm' : 'pc');
       if (!client) {
-        isNew = true;
         client = {
           id: 'c-' + Date.now().toString(36),
           name: clientInfo.name,
           address: clientInfo.address || '',
           state: clientInfo.state || '',
           gstin: clientInfo.gstin || '',
+          phone: clientInfo.phone || '',
           productRates: [{ productId, rate, unit: targetUnit }]
         };
-        if (isRoll) client.ratePerSqm = rate;
-        else client.totalRate = rate;
       } else {
         const nextRates = [...(client.productRates || [])];
         const existingIdx = nextRates.findIndex(pr => pr.productId === productId);
@@ -3873,7 +3861,7 @@
         return;
       }
       try {
-        await api.createClient({ ...client, clientType: isRoll ? 'roll' : 'felt' });
+        await api.createClient({ ...client, clientType: 'general' });
         clients.push(client);
       } catch (err) {
         console.error('Failed to create client:', err);
@@ -5567,62 +5555,26 @@
       renderNotifList();
     }
 
-    // ── CLIENTS ──
-    let _clientActiveCategory = 'Roll';
-
-    function setClientCatFilter(cat) {
-      _clientActiveCategory = cat;
-      const sel = document.getElementById('clientCatSelect');
-      const title = document.getElementById('clientTableTitle');
-      if (sel) sel.value = cat;
-      if (title) title.textContent = cat === 'Roll' ? 'Rolls & Belts Clients' : 'Felt Clients';
-      _updateClientProductFilterDropdown();
-      renderClients();
-    }
-
-    function _updateClientProductFilterDropdown() {
-      const sel = document.getElementById('clientProdFilter');
-      if (!sel) return;
-      const curVal = sel.value;
-      sel.innerHTML = '<option value="">-- All Products --</option>';
-      const targetCat = _clientActiveCategory === 'Felt' ? 'Felt' : 'Roll';
-      const categoryProducts = PRODUCTS.filter(p => p.category === targetCat || p.category === 'Other');
-      categoryProducts.forEach(p => {
-        sel.innerHTML += `<option value="${p.id}">${p.name}${p.hsn ? ' [' + p.hsn + ']' : ''}</option>`;
-      });
-      sel.value = curVal;
-    }
+    // ── CLIENTS (UNIFIED GENERAL LIST) ──
+    function _updateClientProductFilterDropdown() {}
 
     function migrateClientData() {
-      // Migrate old client format (ratePerSqm / totalRate) to new productRates array format
-      let changed = false;
-      (inv.clients.rolls || []).forEach(c => {
-        if (!c.productRates) {
-          c.productRates = [];
-          if (c.ratePerSqm) {
-            c.productRates.push({ productId: 'P01', rate: c.ratePerSqm, unit: 'sqm' });
-          }
-          changed = true;
-        }
-      });
-      (inv.clients.felts || []).forEach(c => {
-        if (!c.productRates) {
-          c.productRates = [];
-          if (c.totalRate) {
-            c.productRates.push({ productId: 'P16', rate: c.totalRate, unit: 'pc' });
-          }
-          changed = true;
-        }
-      });
-      if (changed) sv();
+      if (!Array.isArray(inv.clients)) {
+        const merged = [...(inv.clients?.rolls || []), ...(inv.clients?.felts || [])];
+        const seen = new Set();
+        inv.clients = merged.filter(c => {
+          if (!c || seen.has(c.id)) return false;
+          seen.add(c.id);
+          return true;
+        });
+      }
     }
 
     function renderClients() {
       const tb = document.getElementById('clientsTableBody');
       if (!tb) return;
 
-      const catKey = _clientActiveCategory === 'Felt' ? 'felts' : 'rolls';
-      const clients = inv.clients[catKey] || [];
+      const clients = Array.isArray(inv.clients) ? inv.clients : [];
       const cq = (document.getElementById('clientsSearch')?.value || '').trim().toLowerCase();
 
       const filtered = cq
@@ -5638,26 +5590,22 @@
           <td class="dim-mono" style="font-weight:600;">${c.phone ? _escHtml(c.phone) : '&mdash;'}</td>
           <td style="text-align:center;">
             <div style="display:flex;gap:4px;justify-content:center;">
-              <button class="btn-eye" onclick="editClient('${_clientActiveCategory}','${_escHtml(c.id)}')" title="Edit">&#9998;</button>
-              <button class="btn-danger" onclick="deleteClient('${_clientActiveCategory}','${_escHtml(c.id)}')" title="Delete Client">&#128465;</button>
+              <button class="btn-eye" onclick="editClient('${_escHtml(c.id)}')" title="Edit">&#9998;</button>
+              <button class="btn-danger" onclick="deleteClient('${_escHtml(c.id)}')" title="Delete Client">&#128465;</button>
             </div>
           </td>
         </tr>`).join('');
       } else {
-        tb.innerHTML = `<tr><td class="empty-td" colspan="6">No ${_clientActiveCategory === 'Felt' ? 'felt' : 'roll/belt'} clients found.</td></tr>`;
+        tb.innerHTML = `<tr><td class="empty-td" colspan="6">No clients found.</td></tr>`;
       }
     }
 
-    let _clientModalType = 'Roll', _clientEditId = null;
+    let _clientEditId = null;
 
-    function openClientModal(type, editId) {
-      _clientModalType = type || _clientActiveCategory || 'Roll';
+    function openClientModal(editId) {
       _clientEditId = editId || null;
       document.getElementById('clientModalTitle').textContent = _clientEditId ? 'Edit Client' : 'Add Client';
       document.getElementById('clientSaveBtn').textContent = _clientEditId ? 'Update Client' : 'Save Client';
-      
-      const radio = document.querySelector(`input[name="cModalCat"][value="${_clientModalType}"]`);
-      if (radio) radio.checked = true;
 
       document.getElementById('cName').value = '';
       document.getElementById('cAddr').value = '';
@@ -5667,8 +5615,7 @@
       document.getElementById('clientErr').style.display = 'none';
 
       if (_clientEditId) {
-        const catKey = _clientModalType === 'Felt' ? 'felts' : 'rolls';
-        const c = (inv.clients[catKey] || []).find(x => x.id === _clientEditId);
+        const c = (Array.isArray(inv.clients) ? inv.clients : []).find(x => x.id === _clientEditId);
         if (c) {
           document.getElementById('cName').value = c.name || '';
           document.getElementById('cAddr').value = c.address || '';
@@ -5681,28 +5628,24 @@
       document.getElementById('clientModal').classList.add('open');
     }
 
-    function onClientModalCatChange() {
-      _clientModalType = document.querySelector('input[name="cModalCat"]:checked')?.value || 'Roll';
+    function editClient(id) {
+      openClientModal(id);
     }
 
-    function editClient(type, id) {
-      openClientModal(type, id);
-    }
-
-    async function deleteClient(type, id) {
-      const catKey = type === 'Felt' ? 'felts' : 'rolls';
-      const client = (inv.clients[catKey] || []).find(c => c.id === id);
+    async function deleteClient(id) {
+      const clients = Array.isArray(inv.clients) ? inv.clients : [];
+      const client = clients.find(c => c.id === id);
       if (!client) return;
       if (!confirm(`Delete client "${client.name}"?`)) return;
-      const idx = inv.clients[catKey].findIndex(c => c.id === id);
+      const idx = clients.findIndex(c => c.id === id);
       if (idx === -1) return;
-      const removed = inv.clients[catKey][idx];
-      inv.clients[catKey].splice(idx, 1);
+      const removed = clients[idx];
+      clients.splice(idx, 1);
       renderClients();
       try {
         await api.deleteClient(id);
       } catch (err) {
-        inv.clients[catKey].splice(idx, 0, removed);
+        clients.splice(idx, 0, removed);
         renderClients();
         showApiError('Failed to delete client: ' + err.message);
         alert('Failed to delete client: ' + err.message);
@@ -5719,13 +5662,12 @@
       const gstin = document.getElementById('cGstin').value.trim();
       const phone = (document.getElementById('cPhone')?.value || '').trim();
       const errEl = document.getElementById('clientErr');
-      const cat = _clientModalType;
-      const catKey = cat === 'Felt' ? 'felts' : 'rolls';
+      if (!Array.isArray(inv.clients)) inv.clients = [];
 
       if (!name) { errEl.textContent = 'Client name is required.'; errEl.style.display = 'block'; return; }
 
       if (_clientEditId) {
-        const c = inv.clients[catKey].find(x => x.id === _clientEditId);
+        const c = inv.clients.find(x => x.id === _clientEditId);
         if (!c) { closeClientModal(); return; }
         const prev = { name: c.name, address: c.address, state: c.state, gstin: c.gstin, phone: c.phone };
         c.name = name; c.address = addr; c.state = state; c.gstin = gstin; c.phone = phone;
@@ -5741,16 +5683,16 @@
         }
       } else {
         const newClient = {
-          id: (cat === 'Felt' ? 'fc' : 'rc') + Date.now(),
+          id: 'c-' + Date.now(),
           name, address: addr, state, gstin, phone, productRates: []
         };
-        inv.clients[catKey].push(newClient);
+        inv.clients.push(newClient);
         closeClientModal(); renderClients();
         try {
-          const created = await api.createClient({ ...newClient, clientType: cat === 'Felt' ? 'felt' : 'roll' });
+          const created = await api.createClient({ ...newClient, clientType: 'general' });
           if (created) Object.assign(newClient, created);
         } catch (err) {
-          inv.clients[catKey] = inv.clients[catKey].filter(x => x.id !== newClient.id);
+          inv.clients = inv.clients.filter(x => x.id !== newClient.id);
           renderClients();
           showApiError('Failed to save client: ' + err.message);
           alert('Failed to save client: ' + err.message);
@@ -6141,7 +6083,7 @@
       _populateClientDropdown(type);
 
       // Default to existing if clients exist, else new
-      const hasClients = (type === 'Roll' ? inv.clients.rolls : inv.clients.felts).length > 0;
+      const hasClients = (Array.isArray(inv.clients) ? inv.clients : []).length > 0;
       document.getElementById('oClientExisting').checked = hasClients;
       document.getElementById('oClientNew').checked = !hasClients;
       onClientTypeChange();
@@ -6159,20 +6101,18 @@
       if (noteEl) noteEl.style.display = hasMismatch ? '' : 'none';
     }
 
-    function _getAllUniqueClients(preferredType) {
-      const first = preferredType === 'Felt' ? (inv.clients.felts || []) : (inv.clients.rolls || []);
-      const second = preferredType === 'Felt' ? (inv.clients.rolls || []) : (inv.clients.felts || []);
-      const firstTag = preferredType === 'Felt' ? 'Felt' : 'Roll';
-      const secondTag = preferredType === 'Felt' ? 'Roll' : 'Felt';
+    function _getAllUniqueClients() {
+      const list = Array.isArray(inv.clients) ? inv.clients : [];
       const seen = new Set();
-      const out = [];
-      first.forEach(c => { if (!seen.has(c.id)) { seen.add(c.id); out.push({ ...c, _cat: firstTag }); } });
-      second.forEach(c => { if (!seen.has(c.id)) { seen.add(c.id); out.push({ ...c, _cat: secondTag }); } });
-      return out;
+      return list.filter(c => {
+        if (!c || seen.has(c.id)) return false;
+        seen.add(c.id);
+        return true;
+      });
     }
 
     function _findClientAnywhere(id) {
-      return (inv.clients.rolls || []).find(c => c.id === id) || (inv.clients.felts || []).find(c => c.id === id) || null;
+      return (Array.isArray(inv.clients) ? inv.clients : []).find(c => c.id === id) || null;
     }
 
     function _selectOrderSearchClient(id) {
@@ -6199,8 +6139,7 @@
         : '-- Select Client --';
       sel.innerHTML = `<option value="">${placeholder}</option>`;
       clients.forEach(c => {
-        const tag = c._cat !== type ? ` [${c._cat}]` : '';
-        sel.innerHTML += `<option value="${_escHtml(c.id)}">${_escHtml(c.name)}${tag}</option>`;
+        sel.innerHTML += `<option value="${_escHtml(c.id)}">${_escHtml(c.name)}</option>`;
       });
       if (prev && clients.some(c => c.id === prev)) sel.value = prev;
 
@@ -6214,7 +6153,7 @@
         } else {
           resBox.style.display = 'block';
           resBox.innerHTML = clients.slice(0, 12).map(c => {
-            const meta = [c.state, c.gstin, c._cat !== type ? c._cat + ' client' : ''].filter(Boolean).join(' · ');
+            const meta = [c.state, c.gstin, c.phone].filter(Boolean).join(' · ');
             return `<button type="button" onclick="_selectOrderSearchClient('${_escHtml(c.id)}')" style="display:block;width:100%;text-align:left;padding:8px 12px;border:none;border-bottom:1px solid var(--g100);background:#fff;cursor:pointer;font-family:inherit;">
               <div style="font-size:13px;font-weight:700;color:var(--g900);">${_escHtml(c.name)}</div>
               ${meta ? `<div style="font-size:11px;color:var(--g500);">${_escHtml(meta)}</div>` : ''}
@@ -6269,8 +6208,7 @@
       if (!isExisting) return null;
       const id = document.getElementById('oClientSel').value;
       if (!id) return null;
-      const clients = oType === 'Roll' ? inv.clients.rolls : inv.clients.felts;
-      const client = clients.find(c => c.id === id);
+      const client = _findClientAnywhere(id);
       if (!client) return null;
       return oType === 'Roll' ? client.ratePerSqm : client.totalRate;
     }
@@ -7142,7 +7080,7 @@
       const qcr = document.getElementById('qClientSearchResults'); if (qcr) { qcr.style.display = 'none'; qcr.innerHTML = ''; }
       const qps = document.getElementById('qProductSearch'); if (qps) qps.value = '';
       // Default client type to existing if clients exist
-      const hasRollClients = inv.clients.rolls.length > 0;
+      const hasRollClients = (Array.isArray(inv.clients) ? inv.clients : []).length > 0;
       document.getElementById('qClientExisting').checked = hasRollClients;
       document.getElementById('qClientNew').checked = !hasRollClients;
       _populateQClientDropdown('Roll');
@@ -7214,8 +7152,7 @@
         : '-- Select Client --';
       sel.innerHTML = `<option value="">${placeholder}</option>`;
       clients.forEach(c => {
-        const tag = c._cat !== prefType ? ` [${c._cat}]` : '';
-        sel.innerHTML += `<option value="${_escHtml(c.id)}">${_escHtml(c.name)}${tag}</option>`;
+        sel.innerHTML += `<option value="${_escHtml(c.id)}">${_escHtml(c.name)}</option>`;
       });
       if (prev && clients.some(c => c.id === prev)) sel.value = prev;
 
@@ -7229,7 +7166,7 @@
         } else {
           resBox.style.display = 'block';
           resBox.innerHTML = clients.slice(0, 12).map(c => {
-            const meta = [c.state, c.gstin, c._cat !== prefType ? c._cat + ' client' : ''].filter(Boolean).join(' · ');
+            const meta = [c.state, c.gstin, c.phone].filter(Boolean).join(' · ');
             return `<button type="button" onclick="_selectQuotSearchClient('${_escHtml(c.id)}')" style="display:block;width:100%;text-align:left;padding:8px 12px;border:none;border-bottom:1px solid var(--g100);background:#fff;cursor:pointer;font-family:inherit;">
               <div style="font-size:13px;font-weight:700;color:var(--g900);">${_escHtml(c.name)}</div>
               ${meta ? `<div style="font-size:11px;color:var(--g500);">${_escHtml(meta)}</div>` : ''}
@@ -9296,8 +9233,8 @@
             }
 
             if (newClient) {
-              if (newClient.type === 'Roll') inv.clients.rolls.push(newClient.data);
-              else inv.clients.felts.push(newClient.data);
+              if (!Array.isArray(inv.clients)) inv.clients = [];
+              inv.clients.push(newClient.data);
             }
             rollUpdates.forEach((upd, r) => { r.cuts = upd.cuts; r.status = upd.status; });
             feltUpdates.forEach((upd, f) => { f.units = upd.units; });
@@ -9310,7 +9247,7 @@
 
             try {
               if (newClient) {
-                await api.createClient({ ...newClient.data, clientType: newClient.type === 'Roll' ? 'roll' : 'felt' });
+                await api.createClient({ ...newClient.data, clientType: 'general' });
               }
               const orderPayload = { ...order };
               delete orderPayload._billBase64;
@@ -9325,8 +9262,7 @@
               ]);
             } catch (err) {
               if (newClient) {
-                if (newClient.type === 'Roll') inv.clients.rolls = inv.clients.rolls.filter(c => c.id !== newClient.data.id);
-                else inv.clients.felts = inv.clients.felts.filter(c => c.id !== newClient.data.id);
+                inv.clients = (Array.isArray(inv.clients) ? inv.clients : []).filter(c => c.id !== newClient.data.id);
               }
               rollSnapshots.forEach(({ r, cuts, status }) => { r.cuts = cuts; r.status = status; });
               feltSnapshots.forEach(({ f, units }) => { f.units = units; });

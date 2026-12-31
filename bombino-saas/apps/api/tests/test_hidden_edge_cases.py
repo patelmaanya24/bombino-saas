@@ -351,6 +351,49 @@ class TestNewEndpointsAndValidation(unittest.TestCase):
             felts_router._felts_lot_date_ready = orig_f_ready
             felts_router._felts_code_ready = orig_fc_ready
 
+    def test_clients_saved_as_general_and_listed_flat(self) -> None:
+        from unittest.mock import MagicMock
+        from models import Client
+        import routers.clients as clients_router
+
+        orig_p = clients_router._clients_phone_ready
+        orig_g = clients_router._clients_general_ready
+        try:
+            clients_router._clients_phone_ready = True
+            clients_router._clients_general_ready = True
+            captured = {}
+
+            def _capture_add(obj):
+                captured["client"] = obj
+
+            mock_db = AsyncMock()
+            mock_db.add = MagicMock(side_effect=_capture_add)
+            mock_db.refresh = AsyncMock()
+            main.app.dependency_overrides[database.get_db] = lambda: mock_db
+
+            client = TestClient(main.app)
+            resp = client.post(
+                "/api/v1/clients/",
+                json={"name": "Unified Co", "clientType": "felt", "phone": "9825012345"},
+            )
+            self.assertEqual(resp.status_code, 201)
+            self.assertEqual(captured["client"].client_type, "general")
+            self.assertEqual(resp.json()["name"], "Unified Co")
+
+            list_res = MagicMock()
+            list_res.scalars.return_value.all.return_value = [
+                Client(id="c1", client_type="general", name="Alpha", product_rates=[]),
+                Client(id="c2", client_type="general", name="Beta", product_rates=[]),
+            ]
+            mock_db.execute = AsyncMock(return_value=list_res)
+            listed = client.get("/api/v1/clients/")
+            self.assertEqual(listed.status_code, 200)
+            self.assertIsInstance(listed.json(), list)
+            self.assertEqual([c["name"] for c in listed.json()], ["Alpha", "Beta"])
+        finally:
+            clients_router._clients_phone_ready = orig_p
+            clients_router._clients_general_ready = orig_g
+
 
 if __name__ == "__main__":
     unittest.main()

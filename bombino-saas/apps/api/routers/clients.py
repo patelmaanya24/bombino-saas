@@ -11,6 +11,7 @@ from models import Client
 router = APIRouter()
 
 _clients_phone_ready = False
+_clients_general_ready = False
 
 
 async def ensure_clients_phone_column(db: AsyncSession) -> None:
@@ -23,9 +24,19 @@ async def ensure_clients_phone_column(db: AsyncSession) -> None:
     _clients_phone_ready = True
 
 
+async def ensure_clients_general_type(db: AsyncSession) -> None:
+    """Idempotently unify all existing clients to client_type = 'general'."""
+    global _clients_general_ready
+    if _clients_general_ready:
+        return
+    await db.execute(text("UPDATE clients SET client_type = 'general' WHERE client_type IS DISTINCT FROM 'general'"))
+    await db.commit()
+    _clients_general_ready = True
+
+
 class ClientPayload(BaseModel):
     id: Optional[str] = None
-    clientType: str = "roll"  # 'roll' | 'felt'
+    clientType: Optional[str] = "general"
     name: str
     address: Optional[str] = ""
     state: Optional[str] = ""
@@ -68,29 +79,23 @@ def _serialize_client(c: Client) -> dict:
     return data
 
 
-@router.get("/", summary="List clients grouped or filtered by type")
-async def list_clients(type: Optional[str] = None, db: AsyncSession = Depends(get_db)):
+@router.get("/", summary="List all clients")
+async def list_clients(db: AsyncSession = Depends(get_db)):
     await ensure_clients_phone_column(db)
-    query = select(Client).where(Client.is_deleted == False).order_by(Client.created_at.asc())
-    if type:
-        query = query.where(Client.client_type == type)
-        result = await db.execute(query)
-        return [_serialize_client(c) for c in result.scalars().all()]
-
-    result = await db.execute(query)
-    rows = result.scalars().all()
-    return {
-        "rolls": [_serialize_client(c) for c in rows if c.client_type == "roll"],
-        "felts": [_serialize_client(c) for c in rows if c.client_type == "felt"],
-    }
+    await ensure_clients_general_type(db)
+    result = await db.execute(
+        select(Client).where(Client.is_deleted == False).order_by(Client.created_at.asc())
+    )
+    return [_serialize_client(c) for c in result.scalars().all()]
 
 
 @router.post("/", status_code=201, summary="Create a client")
 async def create_client(payload: ClientPayload, db: AsyncSession = Depends(get_db)):
     await ensure_clients_phone_column(db)
+    await ensure_clients_general_type(db)
     client = Client(
         id=payload.id or str(uuid.uuid4()),
-        client_type=payload.clientType.lower(),
+        client_type="general",
         name=payload.name,
         address=payload.address,
         state=payload.state,
@@ -110,10 +115,12 @@ async def create_client(payload: ClientPayload, db: AsyncSession = Depends(get_d
 @router.patch("/{client_id}", summary="Update a client")
 async def update_client(client_id: str, payload: ClientUpdate, db: AsyncSession = Depends(get_db)):
     await ensure_clients_phone_column(db)
+    await ensure_clients_general_type(db)
     result = await db.execute(select(Client).where(Client.id == client_id, Client.is_deleted == False))
     client = result.scalar_one_or_none()
     if not client:
         raise HTTPException(status_code=404, detail="Client not found")
+    client.client_type = "general"
 
     if payload.name is not None:
         client.name = payload.name

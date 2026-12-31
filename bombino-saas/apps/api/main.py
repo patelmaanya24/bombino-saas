@@ -231,6 +231,7 @@ SELECT md5(
 async def get_sync_token(db: AsyncSession = Depends(get_db)):
     await products.ensure_products_table_and_seed(db)
     await clients.ensure_clients_phone_column(db)
+    await clients.ensure_clients_general_type(db)
     await notifications.ensure_notifications_columns(db)
     await rolls.ensure_rolls_lot_date_column(db)
     await felts.ensure_felts_lot_date_column(db)
@@ -243,6 +244,7 @@ async def get_sync_token(db: AsyncSession = Depends(get_db)):
 async def get_full_state(db: AsyncSession = Depends(get_db)):
     await products.ensure_products_table_and_seed(db)
     await clients.ensure_clients_phone_column(db)
+    await clients.ensure_clients_general_type(db)
     await notifications.ensure_notifications_columns(db)
     await rolls.ensure_rolls_lot_date_column(db)
     await felts.ensure_felts_lot_date_column(db)
@@ -255,10 +257,7 @@ async def get_full_state(db: AsyncSession = Depends(get_db)):
         "orders": [_normalize_order_row(o) for o in (payload.get("orders") or [])],
         "bills": payload.get("bills") or [],
         "quotations": [_normalize_quotation_row(q) for q in (payload.get("quotations") or [])],
-        "clients": {
-            "rolls": [_normalize_client_row(c) for c in raw_clients if c.get("client_type") == "roll"],
-            "felts": [_normalize_client_row(c) for c in raw_clients if c.get("client_type") == "felt"],
-        },
+        "clients": [_normalize_client_row(c) for c in raw_clients],
         "notifications": payload.get("notifications") or [],
         "products": payload.get("products") or [],
     }
