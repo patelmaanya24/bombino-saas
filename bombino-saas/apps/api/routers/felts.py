@@ -316,3 +316,143 @@ async def delete_felt(felt_id: str, db: AsyncSession = Depends(get_db)):
     felt.is_deleted = True
     await db.commit()
     return {"deleted": True, "id": felt_id}
+
+
+def _parse_felt_dims_mm(text_val: str) -> Optional[tuple]:
+    """Extract (length_mm, width_mm, thickness_mm) ignoring spacing, quotes, or feet/inch notes."""
+    import re
+    s = (text_val or "").strip()
+    lm = re.match(r"^\s*(\d+)", s)
+    wm = re.search(r"[xX×]\s*(\d+)", s)
+    tm = re.search(r"(\d+)\s*[mM]{2}\s*$", s)
+    if not (lm and wm and tm):
+        return None
+    return (int(lm.group(1)), int(wm.group(1)), int(tm.group(1)))
+
+
+class FeltBulkRow(BaseModel):
+    feltCode: str
+    code: str
+    units: int = 1
+
+
+class FeltBulkSyncPayload(BaseModel):
+    lotCode: str
+    lotDate: Optional[str] = ""
+    company: str = "TKB Impex"
+    productId: Optional[str] = None
+    mode: str = "auto"  # 'auto' | 'create' | 'reorder'
+    rows: List[FeltBulkRow]
+
+
+@router.post("/bulk-sync", summary="Create or reorder a felt lot from a parsed table")
+async def bulk_sync_felt_lot(payload: FeltBulkSyncPayload, db: AsyncSession = Depends(get_db)):
+    await ensure_felts_lot_date_column(db)
+    await ensure_felts_code_column(db)
+
+    lot_code = (payload.lotCode or "").strip()
+    if not lot_code:
+        raise HTTPException(status_code=400, detail="Lot code is required.")
+    if not payload.rows:
+        raise HTTPException(status_code=400, detail="At least one felt row is required.")
+    mode = (payload.mode or "auto").strip().lower()
+    if mode not in ("auto", "create", "reorder"):
+        raise HTTPException(status_code=400, detail="Invalid mode. Use auto, create, or reorder.")
+
+    res = await db.execute(
+        select(Felt).where(Felt.is_deleted == False, Felt.lot_code == lot_code)
+    )
+    existing = list(res.scalars().all())
+    effective_mode = ("reorder" if existing else "create") if mode == "auto" else mode
+
+    if effective_mode == "create":
+        new_rows = []
+        for idx, r in enumerate(payload.rows, start=1):
+            fc = (r.feltCode or "").strip() or str(idx)
+            dims = (r.code or "").strip()
+            if not dims:
+                raise HTTPException(status_code=400, detail=f"Row {idx} is missing dimensions.")
+            units = 0 if int(r.units) <= 0 else 1
+            felt = Felt(
+                id=f"lot_{lot_code}_{fc}_{uuid.uuid4().hex[:6]}",
+                code=dims,
+                felt_code=fc,
+                company=(payload.company or "TKB Impex").strip(),
+                units=units,
+                product_id=payload.productId or None,
+                lot_code=lot_code,
+                lot_date=(payload.lotDate or "").strip(),
+            )
+            db.add(felt)
+            new_rows.append(felt)
+        await db.commit()
+        new_rows.sort(key=_felt_sort_key)
+        return {
+            "mode": "create",
+            "lotCode": lot_code,
+            "created": len(new_rows),
+            "updated": 0,
+            "unmatched": [],
+            "felts": [_serialize_felt(f) for f in new_rows],
+        }
+
+    # Reorder existing lot in place so orders/bills/FKs stay intact
+    if not existing:
+        raise HTTPException(status_code=404, detail=f"No existing felts found for lot '{lot_code}'.")
+
+    from collections import defaultdict
+    slots_by_dims: dict = defaultdict(list)
+    for idx, r in enumerate(payload.rows, start=1):
+        dims_key = _parse_felt_dims_mm(r.code)
+        fc = (r.feltCode or "").strip() or str(idx)
+        if not dims_key:
+            raise HTTPException(status_code=400, detail=f"Row {fc}: could not parse dimensions '{r.code}'.")
+        slots_by_dims[dims_key].append((fc, int(r.units) <= 0, int(fc) if fc.isdigit() else idx))
+
+    existing_by_dims: dict = defaultdict(list)
+    unparsed_existing: list = []
+    for f in existing:
+        dk = _parse_felt_dims_mm(f.code)
+        if dk:
+            existing_by_dims[dk].append(f)
+        else:
+            unparsed_existing.append(f)
+
+    updated = 0
+    unmatched = []
+    lot_date_val = (payload.lotDate or "").strip()
+
+    for dk, slots in slots_by_dims.items():
+        # Prefer sold slots first so sold DB rows (units == 0) land on sold codes
+        slots.sort(key=lambda s: (0 if s[1] else 1, s[2]))
+        matches = existing_by_dims.pop(dk, [])
+        matches.sort(key=lambda f: (0 if int(f.units) == 0 else 1, f.id))
+        for i, slot in enumerate(slots):
+            fc = slot[0]
+            if i < len(matches):
+                f = matches[i]
+                f.felt_code = fc
+                if lot_date_val:
+                    f.lot_date = lot_date_val
+                updated += 1
+            else:
+                unmatched.append({"feltCode": fc, "dims": f"{dk[0]}x{dk[1]}x{dk[2]}mm", "reason": "No matching existing piece"})
+        for extra in matches[len(slots):]:
+            unmatched.append({"feltCode": extra.felt_code or "", "dims": f"{dk[0]}x{dk[1]}x{dk[2]}mm", "reason": "Extra existing piece not in table"})
+
+    for dk, leftovers in existing_by_dims.items():
+        for extra in leftovers:
+            unmatched.append({"feltCode": extra.felt_code or "", "dims": f"{dk[0]}x{dk[1]}x{dk[2]}mm", "reason": "Existing dimension not in table"})
+    for extra in unparsed_existing:
+        unmatched.append({"feltCode": extra.felt_code or "", "dims": extra.code, "reason": "Could not parse existing dimensions"})
+
+    await db.commit()
+    existing.sort(key=_felt_sort_key)
+    return {
+        "mode": "reorder",
+        "lotCode": lot_code,
+        "created": 0,
+        "updated": updated,
+        "unmatched": unmatched,
+        "felts": [_serialize_felt(f) for f in existing],
+    }

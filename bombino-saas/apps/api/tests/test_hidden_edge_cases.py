@@ -394,6 +394,56 @@ class TestNewEndpointsAndValidation(unittest.TestCase):
             clients_router._clients_phone_ready = orig_p
             clients_router._clients_general_ready = orig_g
 
+    def test_bulk_sync_felt_lot_reorders_in_place_and_prefers_sold(self) -> None:
+        from unittest.mock import MagicMock
+        from models import Felt
+        import routers.felts as felts_router
+
+        orig_ld = felts_router._felts_lot_date_ready
+        orig_fc = felts_router._felts_code_ready
+        try:
+            felts_router._felts_lot_date_ready = True
+            felts_router._felts_code_ready = True
+
+            f_stock = Felt(id="f-stock", code="3950MM (13') X 1730MM (68\") X 8MM", felt_code="1", company="TKB Impex", units=1, lot_code="260731", lot_date="")
+            f_sold = Felt(id="f-sold", code="3950MM (13') X 1730MM (68\") X 8MM", felt_code="2", company="TKB Impex", units=0, lot_code="260731", lot_date="")
+            f_other = Felt(id="f-other", code="4860 (16') × 1930 (76\") × 10mm", felt_code="9", company="TKB Impex", units=1, lot_code="260731", lot_date="")
+
+            res_mock = MagicMock()
+            res_mock.scalars.return_value.all.return_value = [f_stock, f_sold, f_other]
+            mock_db = AsyncMock()
+            mock_db.execute = AsyncMock(return_value=res_mock)
+            main.app.dependency_overrides[database.get_db] = lambda: mock_db
+
+            client = TestClient(main.app)
+            resp = client.post(
+                "/api/v1/felts/bulk-sync",
+                json={
+                    "lotCode": "260731",
+                    "lotDate": "2026-10-26",
+                    "company": "TKB Impex",
+                    "mode": "reorder",
+                    "rows": [
+                        {"feltCode": "1", "code": "4860 (16') × 1930 (76\") × 10mm", "units": 1},
+                        {"feltCode": "18", "code": "3950 (13') × 1730 (68\") × 8mm", "units": 0},
+                        {"feltCode": "20", "code": "3950 (13') × 1730 (68\") × 8mm", "units": 1},
+                    ],
+                },
+            )
+            self.assertEqual(resp.status_code, 200)
+            body = resp.json()
+            self.assertEqual(body["mode"], "reorder")
+            self.assertEqual(body["updated"], 3)
+            self.assertEqual(body["unmatched"], [])
+            # IDs preserved and sold row placed on code 18
+            by_id = {f["id"]: f["feltCode"] for f in body["felts"]}
+            self.assertEqual(by_id["f-other"], "1")
+            self.assertEqual(by_id["f-sold"], "18")
+            self.assertEqual(by_id["f-stock"], "20")
+        finally:
+            felts_router._felts_lot_date_ready = orig_ld
+            felts_router._felts_code_ready = orig_fc
+
 
 if __name__ == "__main__":
     unittest.main()

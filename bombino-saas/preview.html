@@ -2480,8 +2480,11 @@
         </div>
 
         <div class="sec" id="sec-felts">
-          <div class="sec-head">Felts
-            <button class="btn btn-black" onclick="openAddLotModal('Felt')">+ Add Lot</button>
+          <div class="sec-head" style="flex-wrap:wrap;gap:8px;">Felts
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn-outline" style="padding:5px 12px;font-size:11px;font-weight:700;" onclick="openFeltBulkSyncModal()">&#128229; Import / Reorder</button>
+              <button class="btn btn-black" onclick="openAddLotModal('Felt')">+ Add Lot</button>
+            </div>
           </div>
           <div class="tbl-scroll" tabindex="0" role="region" aria-label="Felts table">
             <table class="tbl">
@@ -2571,7 +2574,10 @@
 
         <!-- Felts purchase table -->
         <div class="sec" id="pi-sec-felts">
-          <div class="sec-head">Felts &mdash; Full Purchase Ledger</div>
+          <div class="sec-head" style="flex-wrap:wrap;gap:8px;">
+            <span>Felts &mdash; Full Purchase Ledger</span>
+            <button type="button" class="btn-outline" style="padding:5px 12px;font-size:11px;font-weight:700;" onclick="openFeltBulkSyncModal()">&#128229; Import / Reorder</button>
+          </div>
           <div class="tbl-scroll" tabindex="0" role="region" aria-label="Felts purchase ledger">
             <table class="tbl">
               <thead>
@@ -3639,6 +3645,7 @@
       deleteRoll: (id) => _apiFetch(`/rolls/${encodeURIComponent(id)}`, { method: 'DELETE' }),
       createFelt: (data) => _apiFetch('/felts/', { method: 'POST', body: JSON.stringify(data) }),
       createFeltsBatch: (items) => _apiFetch('/felts/batch', { method: 'POST', body: JSON.stringify(items) }),
+      bulkSyncFelts: (payload) => _apiFetch('/felts/bulk-sync', { method: 'POST', body: JSON.stringify(payload) }),
       updateFelt: (id, data) => _apiFetch(`/felts/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }),
       deleteFelt: (id) => _apiFetch(`/felts/${encodeURIComponent(id)}`, { method: 'DELETE' }),
       createClient: (data) => _apiFetch('/clients/', { method: 'POST', body: JSON.stringify(data) }),
@@ -4690,6 +4697,235 @@
           hint.textContent = (/^\d+$/.test(v) && u > 1) ? `→ ${v}–${parseInt(v, 10) + u - 1}` : '';
         }
       });
+    }
+
+    // ── BULK IMPORT / REORDER FELT LOT FROM TABLE ──
+    let _fbsParsedRows = [];
+
+    function openFeltBulkSyncModal(presetLot) {
+      _fbsParsedRows = [];
+      document.getElementById('fbsLotCode').value = presetLot || '';
+      document.getElementById('fbsLotDate').value = '';
+      document.getElementById('fbsCompany').value = 'TKB Impex';
+      document.getElementById('fbsMode').value = 'auto';
+      const prodSel = document.getElementById('fbsProduct');
+      if (prodSel) prodSel.innerHTML = _lotProductOptionsHtml('Felt', 'P16');
+      document.getElementById('fbsInput').value = '';
+      document.getElementById('fbsPreviewWrap').style.display = 'none';
+      document.getElementById('fbsPreviewBody').innerHTML = '';
+      document.getElementById('fbsSummary').innerHTML = '';
+      document.getElementById('fbsErr').style.display = 'none';
+      document.getElementById('fbsApplyBtn').disabled = true;
+      document.getElementById('feltBulkSyncModal').classList.add('open');
+    }
+
+    function closeFeltBulkSyncModal() {
+      document.getElementById('feltBulkSyncModal').classList.remove('open');
+      _fbsParsedRows = [];
+    }
+
+    function _parseFeltDimsKey(str) {
+      const s = String(str || '').trim();
+      const lm = s.match(/^\s*(\d+)/);
+      const wm = s.match(/[xX×]\s*(\d+)/);
+      const tm = s.match(/(\d+)\s*[mM]{2}\s*$/);
+      if (!lm || !wm || !tm) return null;
+      return `${lm[1]}x${wm[1]}x${tm[1]}`;
+    }
+
+    function _cleanTableCell(c) {
+      return String(c || '').trim().replace(/^[`*\s]+|[`*\s]+$/g, '').trim();
+    }
+
+    function _parseFeltBulkTable(rawText, defaultLot) {
+      const lines = String(rawText || '').split(/\r?\n/);
+      const rows = [];
+      let detectedLot = defaultLot || '';
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) continue;
+        let cells = [];
+        if (line.includes('|')) {
+          cells = line.replace(/^\|/, '').replace(/\|$/, '').split('|').map(_cleanTableCell);
+        } else if (line.includes('\t')) {
+          cells = line.split('\t').map(_cleanTableCell);
+        } else {
+          cells = line.split(',').map(_cleanTableCell);
+        }
+        if (cells.length < 2) continue;
+        const c0 = cells[0].toLowerCase();
+        if (['code', 'roll no', 'roll no.', 'felt code'].includes(c0)) continue;
+        if (/^[:\-\s]+$/.test(cells[0])) continue;
+
+        let lotCode = detectedLot;
+        let feltCode = '';
+        const m = cells[0].match(/^([A-Za-z0-9]+)\s*-\s*(\d+)$/);
+        const m2 = cells[0].match(/^(\d+)$/);
+        if (m) {
+          lotCode = m[1];
+          feltCode = m[2];
+          if (!detectedLot) detectedLot = m[1];
+        } else if (m2) {
+          feltCode = m2[1];
+        } else {
+          continue;
+        }
+        const dims = cells[1] || '';
+        if (!dims) continue;
+        const statusStr = (cells[2] || '').toLowerCase();
+        const isSold = statusStr.includes('sold') && !statusStr.includes('cancel') && !statusStr.includes('in stock');
+        const note = cells[3] || '';
+        const date = cells[4] || '';
+        rows.push({
+          lotCode,
+          feltCode,
+          seq: parseInt(feltCode, 10) || 0,
+          code: dims,
+          dimsKey: _parseFeltDimsKey(dims),
+          units: isSold ? 0 : 1,
+          isSold,
+          note,
+          date,
+        });
+      }
+      rows.sort((a, b) => a.seq - b.seq);
+      return { rows, detectedLot };
+    }
+
+    function previewFeltBulkSync() {
+      const errEl = document.getElementById('fbsErr');
+      const showErr = msg => {
+        errEl.textContent = msg;
+        errEl.style.display = 'block';
+        document.getElementById('fbsApplyBtn').disabled = true;
+      };
+      errEl.style.display = 'none';
+
+      const inputText = document.getElementById('fbsInput').value;
+      const typedLot = document.getElementById('fbsLotCode').value.trim();
+      const { rows, detectedLot } = _parseFeltBulkTable(inputText, typedLot);
+      const lotCode = typedLot || detectedLot;
+      if (!lotCode) return showErr('Please enter a Lot Code (or include it in the Code column like 260731-1).');
+      if (!rows.length) return showErr('No valid rows found. Paste a Markdown table, tab-separated rows, or CSV lines.');
+      document.getElementById('fbsLotCode').value = lotCode;
+
+      const selectedMode = document.getElementById('fbsMode').value;
+      const existingInLot = inv.felts.filter(f => (f.lotCode || '').trim() === lotCode);
+      const effectiveMode = selectedMode === 'auto' ? (existingInLot.length ? 'reorder' : 'create') : selectedMode;
+
+      // Simulate matching for reorder preview
+      const matchNoteBySeq = {};
+      let mismatchCount = 0;
+      if (effectiveMode === 'reorder') {
+        const poolByDims = {};
+        existingInLot.forEach(f => {
+          const dk = _parseFeltDimsKey(f.code) || 'unknown';
+          if (!poolByDims[dk]) poolByDims[dk] = [];
+          poolByDims[dk].push(f);
+        });
+        Object.values(poolByDims).forEach(arr => {
+          arr.sort((a, b) => ((Number(a.units) === 0 ? 0 : 1) - (Number(b.units) === 0 ? 0 : 1)) || String(a.id).localeCompare(String(b.id)));
+        });
+        const slotsByDims = {};
+        rows.forEach(r => {
+          const dk = r.dimsKey || 'unknown';
+          if (!slotsByDims[dk]) slotsByDims[dk] = [];
+          slotsByDims[dk].push(r);
+        });
+        Object.entries(slotsByDims).forEach(([dk, slots]) => {
+          slots.sort((a, b) => ((a.isSold ? 0 : 1) - (b.isSold ? 0 : 1)) || (a.seq - b.seq));
+          const matches = poolByDims[dk] || [];
+          slots.forEach((s, idx) => {
+            if (idx < matches.length) {
+              const oldC = matches[idx].feltCode || '—';
+              matchNoteBySeq[s.seq] = oldC === s.feltCode ? `Same (${oldC})` : `${oldC} → ${s.feltCode}`;
+            } else {
+              matchNoteBySeq[s.seq] = '⚠ No match';
+              mismatchCount++;
+            }
+          });
+        });
+      }
+
+      const soldCount = rows.filter(r => r.isSold).length;
+      const inStockCount = rows.length - soldCount;
+      const modeBadge = effectiveMode === 'reorder'
+        ? `<span style="background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:10px;font-weight:700;font-size:11px;">REORDER EXISTING LOT (${existingInLot.length} in DB)</span>`
+        : `<span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:10px;font-weight:700;font-size:11px;">CREATE NEW LOT</span>`;
+
+      document.getElementById('fbsSummary').innerHTML = `
+        ${modeBadge}
+        <span><strong>${rows.length}</strong> piece(s)</span>
+        <span style="color:#15803d">&#9679; ${inStockCount} in stock</span>
+        <span style="color:#dc2626">&#9679; ${soldCount} sold</span>
+        ${mismatchCount ? `<span style="color:#b45309;font-weight:700;">&#9888; ${mismatchCount} unmatched</span>` : ''}
+      `;
+
+      document.getElementById('fbsPreviewBody').innerHTML = rows.map(r => {
+        const pill = r.isSold
+          ? '<span class="pi-pill sold-out">Sold</span>'
+          : '<span class="pi-pill in-stock">In Stock</span>';
+        const matchCell = effectiveMode === 'reorder'
+          ? (matchNoteBySeq[r.seq] || '—')
+          : 'New 1 pc';
+        return `<tr style="border-top:1px solid var(--g200);">
+          <td style="padding:4px 8px;font-family:'Courier Prime',monospace;font-weight:700;">${_escHtml(lotCode)}-${_escHtml(r.feltCode)}</td>
+          <td style="padding:4px 8px;">${_escHtml(r.code)}</td>
+          <td style="padding:4px 8px;">${pill}</td>
+          <td style="padding:4px 8px;font-size:11px;color:var(--g600);">${_escHtml(matchCell)}</td>
+        </tr>`;
+      }).join('');
+
+      document.getElementById('fbsPreviewWrap').style.display = 'block';
+      _fbsParsedRows = rows;
+      document.getElementById('fbsApplyBtn').disabled = false;
+    }
+
+    async function applyFeltBulkSync() {
+      const errEl = document.getElementById('fbsErr');
+      const showErr = msg => { errEl.textContent = msg; errEl.style.display = 'block'; };
+      errEl.style.display = 'none';
+
+      if (!_fbsParsedRows.length) return showErr('Click Preview first.');
+      const lotCode = document.getElementById('fbsLotCode').value.trim();
+      const lotDate = (document.getElementById('fbsLotDate').value || '').trim();
+      const company = document.getElementById('fbsCompany').value;
+      const productId = document.getElementById('fbsProduct').value || null;
+      const mode = document.getElementById('fbsMode').value;
+
+      const btn = document.getElementById('fbsApplyBtn');
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+      try {
+        const res = await api.bulkSyncFelts({
+          lotCode,
+          lotDate,
+          company,
+          productId,
+          mode,
+          rows: _fbsParsedRows.map(r => ({ feltCode: r.feltCode, code: r.code, units: r.units })),
+        });
+        // Merge updated/created felts into local state immediately
+        if (Array.isArray(res?.felts)) {
+          const byId = new Map(res.felts.map(f => [f.id, f]));
+          inv.felts = inv.felts.map(f => byId.get(f.id) || f);
+          const existingIds = new Set(inv.felts.map(f => f.id));
+          res.felts.forEach(f => { if (!existingIds.has(f.id)) inv.felts.push(f); });
+        }
+        closeFeltBulkSyncModal();
+        renderFelts();
+        renderPurchaseInventory();
+        renderAll();
+        const extra = (res?.unmatched && res.unmatched.length)
+          ? ` (${res.unmatched.length} unmatched — check dimensions)`
+          : '';
+        alert(`Lot ${lotCode} ${res?.mode === 'create' ? 'created' : 'reordered'}: ${res?.mode === 'create' ? res.created : res.updated} piece(s) updated.${extra}`);
+      } catch (err) {
+        showErr(err.message || 'Failed to sync felt lot.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Apply to Inventory';
+      }
     }
 
     // ── EDIT FELT PURCHASE ORDER LOT ──
@@ -9918,6 +10154,80 @@
           <button type="submit" class="btn-confirm" id="eflSaveBtn">Save Lot Changes</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- BULK IMPORT / REORDER FELT LOT MODAL -->
+  <div class="overlay" id="feltBulkSyncModal">
+    <div class="modal" style="max-width:780px;">
+      <div class="modal-head">
+        <div>
+          <div class="modal-title">&#128229; Import / Reorder Felt Lot</div>
+          <div class="modal-sub">Paste a Markdown, Excel/Sheets, or CSV table to create a new lot or reorder an existing lot in place (keeps all orders &amp; bills intact)</div>
+        </div>
+        <button type="button" class="modal-x" onclick="closeFeltBulkSyncModal()">&times;</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="fg">
+          <div class="fgrp">
+            <label class="flbl" for="fbsLotCode">Lot Code *</label>
+            <input class="finp" id="fbsLotCode" placeholder="Auto-detected from table" style="font-family:'Courier Prime',monospace;">
+          </div>
+          <div class="fgrp">
+            <label class="flbl" for="fbsLotDate">Lot Date (Optional)</label>
+            <input class="finp" id="fbsLotDate" type="date">
+          </div>
+          <div class="fgrp">
+            <label class="flbl" for="fbsCompany">Company</label>
+            <select class="fsel" id="fbsCompany">
+              <option value="TKB Impex">TKB Impex</option>
+              <option value="Bombino">Bombino</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="fgrp">
+            <label class="flbl" for="fbsMode">Mode</label>
+            <select class="fsel" id="fbsMode">
+              <option value="auto">Auto (Reorder if exists)</option>
+              <option value="reorder">Reorder Existing Lot</option>
+              <option value="create">Create New Lot</option>
+            </select>
+          </div>
+          <div class="fgrp fg1" style="grid-column:1 / -1;">
+            <label class="flbl" for="fbsProduct">Product (for new lots)</label>
+            <select class="fsel" id="fbsProduct"></select>
+          </div>
+        </div>
+
+        <div class="fgrp">
+          <label class="flbl" for="fbsInput">Paste Felt Table *</label>
+          <textarea class="finp" id="fbsInput" rows="7" placeholder="| Code | Dimensions | Status | Client / Note | Date |&#10;| 260731-1 | 4860 (16') × 1930 (76&quot;) × 10mm | In Stock | — | — |" style="font-family:'Courier Prime',monospace;font-size:11.5px;resize:vertical;"></textarea>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div id="fbsSummary" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;"></div>
+          <button type="button" class="btn btn-black" style="padding:6px 16px;font-size:12px;" onclick="previewFeltBulkSync()">Preview Table</button>
+        </div>
+
+        <div id="fbsPreviewWrap" class="tbl-scroll" style="display:none;max-height:240px;overflow-y:auto;border:1px solid var(--g200);border-radius:6px;" tabindex="0" role="region" aria-label="Bulk felt sync preview">
+          <table style="width:100%;font-size:12px;border-collapse:collapse;">
+            <thead style="position:sticky;top:0;background:var(--g100);">
+              <tr>
+                <th style="padding:5px 8px;text-align:left;">Code</th>
+                <th style="padding:5px 8px;text-align:left;">Dimensions</th>
+                <th style="padding:5px 8px;text-align:left;">Status</th>
+                <th style="padding:5px 8px;text-align:left;">Match</th>
+              </tr>
+            </thead>
+            <tbody id="fbsPreviewBody"></tbody>
+          </table>
+        </div>
+        <div class="err-box" id="fbsErr"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn-cancel" onclick="closeFeltBulkSyncModal()">Cancel</button>
+        <button type="button" class="btn-confirm" id="fbsApplyBtn" onclick="applyFeltBulkSync()" disabled>Apply to Inventory</button>
+      </div>
     </div>
   </div>
 
