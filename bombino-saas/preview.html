@@ -4266,7 +4266,7 @@
           ? `<span style="font-size:10px;color:var(--g500);font-family:'Courier Prime',monospace">${_escHtml(f.lotCode)}</span>${dateTag}`
           : (f.lotDate ? `<span style="font-size:10px;color:var(--g500);">${_escHtml(_formatDocDate(f.lotDate))}</span>` : '&mdash;');
         const pieceLabel = p._total > 1 ? `1 pc <span style="color:var(--g500);font-size:10px;">(#${p._pieceNum}/${p._total})</span>` : '1 pc';
-        const codeCell = f.feltCode ? _escHtml(f.feltCode) : '&mdash;';
+        const codeCell = p._displayCode ? _escHtml(p._displayCode) : (f.feltCode ? _escHtml(f.feltCode) : '&mdash;');
         return `<tr>
           <td>${pill}</td>
           <td style="font-weight:600;font-family:'Courier Prime',monospace">${codeCell}</td>
@@ -4329,27 +4329,59 @@
 
       document.getElementById('piRollsBody').innerHTML = makeLotRows(rolls, rollRowFn, 8, true);
 
-      // ── Felts (expanded into 1 row per physical piece) ──
-      let felts = inv.felts;
+      // ── Felts (expanded into 1 row per physical piece with guaranteed unique ascending codes per lot) ──
+      let felts = _sortFeltsByCode(inv.felts);
       if (company) felts = felts.filter(f => f.company === company);
-      if (piQ) felts = felts.filter(f => `${f.feltCode || ''} ${f.code} ${f.lotCode || ''} ${f.lotDate || ''} ${f.company || ''} ${getProductLabel(f.productId)} ${getProductHsn(f.productId)}`.toLowerCase().includes(piQ));
-      felts = _sortFeltsByCode(felts);
+
+      const piSoldMap = {};
+      inv.orders
+        .filter(o => o.status === 'FULFILLED')
+        .flatMap(o => (o.items || []))
+        .filter(it => it.type === 'Felt')
+        .forEach(it => { piSoldMap[it.itemId] = (piSoldMap[it.itemId] || 0) + (Number(it.units) || 0); });
 
       let feltPieces = [];
+      const lotUsedCodes = {};
+      const lotNextCode = {};
       felts.forEach(f => {
+        const lotKey = (f.lotCode || '').trim() || '(no lot)';
+        if (!lotUsedCodes[lotKey]) { lotUsedCodes[lotKey] = new Set(); lotNextCode[lotKey] = 1; }
+        const usedSet = lotUsedCodes[lotKey];
         const units = Number(f.units) || 0;
-        const soldUnits = inv.orders
-          .filter(o => o.status === 'FULFILLED')
-          .flatMap(o => (o.items || []))
-          .filter(it => it.type === 'Felt' && it.itemId === f.id)
-          .reduce((s, it) => s + (Number(it.units) || 0), 0);
+        const soldUnits = piSoldMap[f.id] || 0;
         const total = Math.max(1, units + soldUnits);
+        const rawCode = String(f.feltCode || '').trim();
+        const rawNum = /^\d+$/.test(rawCode) ? parseInt(rawCode, 10) : null;
+
         for (let i = 0; i < total; i++) {
           const isOut = i >= units;
+          let displayCode;
+          if (i === 0 && rawCode && !usedSet.has(rawCode)) {
+            displayCode = rawCode;
+            if (rawNum !== null) lotNextCode[lotKey] = Math.max(lotNextCode[lotKey], rawNum + 1);
+          } else {
+            let candidate = (rawNum !== null ? rawNum + i : lotNextCode[lotKey]);
+            if (candidate < lotNextCode[lotKey]) candidate = lotNextCode[lotKey];
+            while (usedSet.has(String(candidate))) candidate++;
+            displayCode = String(candidate);
+            lotNextCode[lotKey] = Math.max(lotNextCode[lotKey], candidate + 1);
+          }
+          usedSet.add(displayCode);
+
           if (status === 'in-stock' && isOut) continue;
           if (status === 'sold-out' && !isOut) continue;
-          feltPieces.push({ _felt: f, _isOut: isOut, _pieceNum: i + 1, _total: total });
+          if (piQ && !`${displayCode} ${f.feltCode || ''} ${f.code} ${f.lotCode || ''} ${f.lotDate || ''} ${f.company || ''} ${getProductLabel(f.productId)} ${getProductHsn(f.productId)}`.toLowerCase().includes(piQ)) continue;
+          feltPieces.push({ _felt: f, _isOut: isOut, _pieceNum: i + 1, _total: total, _displayCode: displayCode });
         }
+      });
+
+      feltPieces.sort((a, b) => {
+        const lotCmp = String(a._felt.lotCode || '').localeCompare(String(b._felt.lotCode || ''), undefined, { numeric: true });
+        if (lotCmp !== 0) return lotCmp;
+        const na = /^\d+$/.test(a._displayCode) ? parseInt(a._displayCode, 10) : Infinity;
+        const nb = /^\d+$/.test(b._displayCode) ? parseInt(b._displayCode, 10) : Infinity;
+        if (na !== nb) return na - nb;
+        return a._displayCode.localeCompare(b._displayCode, undefined, { numeric: true });
       });
 
       document.getElementById('piFeltsBody').innerHTML = makeLotRows(feltPieces, feltPieceRowFn, 8, false);
