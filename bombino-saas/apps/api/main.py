@@ -73,14 +73,16 @@ SELECT json_build_object(
     'rolls', COALESCE((
         SELECT json_agg(row_to_json(t)) FROM (
             SELECT id, code, company, y, x, status, cuts,
-                   product_id AS "productId", lot_code AS "lotCode"
+                   product_id AS "productId", lot_code AS "lotCode",
+                   COALESCE(lot_date, '') AS "lotDate"
             FROM rolls WHERE is_deleted = false ORDER BY created_at ASC
         ) t
     ), '[]'::json),
     'felts', COALESCE((
         SELECT json_agg(row_to_json(t)) FROM (
-            SELECT id, code, company, units,
-                   product_id AS "productId", lot_code AS "lotCode"
+            SELECT id, code, COALESCE(felt_code, '') AS "feltCode", company, units,
+                   product_id AS "productId", lot_code AS "lotCode",
+                   COALESCE(lot_date, '') AS "lotDate"
             FROM felts WHERE is_deleted = false ORDER BY created_at ASC
         ) t
     ), '[]'::json),
@@ -225,6 +227,9 @@ async def get_sync_token(db: AsyncSession = Depends(get_db)):
     await products.ensure_products_table_and_seed(db)
     await clients.ensure_clients_phone_column(db)
     await notifications.ensure_notifications_columns(db)
+    await rolls.ensure_rolls_lot_date_column(db)
+    await felts.ensure_felts_lot_date_column(db)
+    await felts.ensure_felts_code_column(db)
     token = (await db.execute(_SYNC_TOKEN_SQL)).scalar_one()
     return {"token": token}
 
@@ -234,6 +239,9 @@ async def get_full_state(db: AsyncSession = Depends(get_db)):
     await products.ensure_products_table_and_seed(db)
     await clients.ensure_clients_phone_column(db)
     await notifications.ensure_notifications_columns(db)
+    await rolls.ensure_rolls_lot_date_column(db)
+    await felts.ensure_felts_lot_date_column(db)
+    await felts.ensure_felts_code_column(db)
     payload = (await db.execute(_STATE_SQL)).scalar_one()
     raw_clients = payload.get("clients") or []
     return {

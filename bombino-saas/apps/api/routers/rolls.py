@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, text
 from typing import List, Optional
 from pydantic import BaseModel, Field
 import uuid
@@ -9,6 +9,18 @@ from database import get_db
 from models import Roll
 
 router = APIRouter()
+
+_rolls_lot_date_ready = False
+
+
+async def ensure_rolls_lot_date_column(db: AsyncSession) -> None:
+    """Idempotently add the lot_date column to rolls on existing databases."""
+    global _rolls_lot_date_ready
+    if _rolls_lot_date_ready:
+        return
+    await db.execute(text("ALTER TABLE rolls ADD COLUMN IF NOT EXISTS lot_date VARCHAR(40) DEFAULT ''"))
+    await db.commit()
+    _rolls_lot_date_ready = True
 
 
 class RollPayload(BaseModel):
@@ -21,6 +33,7 @@ class RollPayload(BaseModel):
     cuts: List[dict] = Field(default_factory=list)
     productId: Optional[str] = None
     lotCode: Optional[str] = None
+    lotDate: Optional[str] = ""
 
 
 class RollUpdate(BaseModel):
@@ -32,6 +45,7 @@ class RollUpdate(BaseModel):
     cuts: Optional[List[dict]] = None
     productId: Optional[str] = None
     lotCode: Optional[str] = None
+    lotDate: Optional[str] = None
 
 
 def _serialize_roll(r: Roll) -> dict:
@@ -45,17 +59,20 @@ def _serialize_roll(r: Roll) -> dict:
         "cuts": r.cuts or [],
         "productId": r.product_id,
         "lotCode": r.lot_code,
+        "lotDate": r.lot_date or "",
     }
 
 
 @router.get("/", summary="List all rolls")
 async def list_rolls(db: AsyncSession = Depends(get_db)):
+    await ensure_rolls_lot_date_column(db)
     result = await db.execute(select(Roll).where(Roll.is_deleted == False).order_by(Roll.created_at.asc()))
     return [_serialize_roll(r) for r in result.scalars().all()]
 
 
 @router.post("/", status_code=201, summary="Create a roll")
 async def create_roll(payload: RollPayload, db: AsyncSession = Depends(get_db)):
+    await ensure_rolls_lot_date_column(db)
     roll = Roll(
         id=payload.id or str(uuid.uuid4()),
         code=payload.code,
@@ -66,6 +83,7 @@ async def create_roll(payload: RollPayload, db: AsyncSession = Depends(get_db)):
         cuts=payload.cuts,
         product_id=payload.productId,
         lot_code=payload.lotCode,
+        lot_date=(payload.lotDate or "").strip(),
     )
     db.add(roll)
     await db.commit()
@@ -77,6 +95,7 @@ async def create_roll(payload: RollPayload, db: AsyncSession = Depends(get_db)):
 async def create_rolls_batch(items: List[RollPayload], db: AsyncSession = Depends(get_db)):
     if not items:
         return []
+    await ensure_rolls_lot_date_column(db)
     incoming_ids = [p.id for p in items if p.id]
     existing_by_id = {}
     if incoming_ids:
@@ -99,6 +118,7 @@ async def create_rolls_batch(items: List[RollPayload], db: AsyncSession = Depend
             cuts=payload.cuts,
             product_id=payload.productId,
             lot_code=payload.lotCode,
+            lot_date=(payload.lotDate or "").strip(),
         )
         db.add(roll)
         new_rows.append(roll)
@@ -111,6 +131,7 @@ async def create_rolls_batch(items: List[RollPayload], db: AsyncSession = Depend
 
 @router.patch("/{roll_id}", summary="Update a roll")
 async def update_roll(roll_id: str, payload: RollUpdate, db: AsyncSession = Depends(get_db)):
+    await ensure_rolls_lot_date_column(db)
     result = await db.execute(select(Roll).where(Roll.id == roll_id, Roll.is_deleted == False))
     roll = result.scalar_one_or_none()
     if not roll:
@@ -132,6 +153,8 @@ async def update_roll(roll_id: str, payload: RollUpdate, db: AsyncSession = Depe
         roll.product_id = payload.productId
     if payload.lotCode is not None:
         roll.lot_code = payload.lotCode
+    if payload.lotDate is not None:
+        roll.lot_date = payload.lotDate.strip()
 
     await db.commit()
     await db.refresh(roll)

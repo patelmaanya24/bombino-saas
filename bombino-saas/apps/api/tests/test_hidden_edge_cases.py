@@ -266,6 +266,90 @@ class TestNewEndpointsAndValidation(unittest.TestCase):
         finally:
             notif_router._notif_cols_ready = orig_ready
 
+    def test_roll_and_felt_lot_date_serialization_and_update(self) -> None:
+        from unittest.mock import MagicMock
+        from models import Roll, Felt
+        import routers.rolls as rolls_router
+        import routers.felts as felts_router
+
+        roll = Roll(
+            id="r-test-1",
+            code="001",
+            company="Bombino",
+            y=10.0,
+            x=1.5,
+            status="SEAL PACKED",
+            cuts=[],
+            product_id="P01",
+            lot_code="LOT-1",
+            lot_date="2026-12-25",
+        )
+        felt = Felt(
+            id="f-test-1",
+            code="4860x1930x10mm",
+            felt_code="2",
+            company="TKB Impex",
+            units=2,
+            product_id="P02",
+            lot_code="260731",
+            lot_date="2026-12-26",
+        )
+
+        self.assertEqual(rolls_router._serialize_roll(roll)["lotDate"], "2026-12-25")
+        self.assertEqual(felts_router._serialize_felt(felt)["lotDate"], "2026-12-26")
+        self.assertEqual(felts_router._serialize_felt(felt)["feltCode"], "2")
+
+        orig_r_ready = rolls_router._rolls_lot_date_ready
+        orig_f_ready = felts_router._felts_lot_date_ready
+        orig_fc_ready = felts_router._felts_code_ready
+        try:
+            rolls_router._rolls_lot_date_ready = True
+            felts_router._felts_lot_date_ready = True
+            felts_router._felts_code_ready = True
+            client = TestClient(main.app)
+
+            r_res = MagicMock()
+            r_res.scalar_one_or_none.return_value = roll
+            r_db = AsyncMock()
+            r_db.execute = AsyncMock(return_value=r_res)
+            main.app.dependency_overrides[database.get_db] = lambda: r_db
+            resp_r = client.patch("/api/v1/rolls/r-test-1", json={"lotDate": " 2026-12-30 "})
+            self.assertEqual(resp_r.status_code, 200)
+            self.assertEqual(resp_r.json()["lotDate"], "2026-12-30")
+
+            f_res = MagicMock()
+            f_res.scalar_one_or_none.return_value = felt
+            f_db = AsyncMock()
+            f_db.execute = AsyncMock(return_value=f_res)
+            main.app.dependency_overrides[database.get_db] = lambda: f_db
+            resp_f = client.patch("/api/v1/felts/f-test-1", json={"lotDate": " 2026-12-31 ", "feltCode": " 5 "})
+            self.assertEqual(resp_f.status_code, 200)
+            self.assertEqual(resp_f.json()["lotDate"], "2026-12-31")
+            self.assertEqual(resp_f.json()["feltCode"], "5")
+
+            # Batch auto-numbering starts from 1 per lot and increments per item
+            empty_scalars = MagicMock()
+            empty_scalars.scalars.return_value.all.return_value = []
+            batch_db = AsyncMock()
+            batch_db.add = MagicMock()
+            batch_db.execute = AsyncMock(return_value=empty_scalars)
+            main.app.dependency_overrides[database.get_db] = lambda: batch_db
+            resp_b = client.post(
+                "/api/v1/felts/batch",
+                json=[
+                    {"code": "100x50", "company": "Bombino", "units": 2, "lotCode": "LOT-A", "lotDate": "2026-12-30"},
+                    {"code": "120x60", "company": "Bombino", "units": 1, "lotCode": "LOT-A", "lotDate": "2026-12-30"},
+                    {"code": "200x80", "company": "TKB Impex", "units": 3, "lotCode": "LOT-B", "lotDate": "2026-12-30"},
+                ],
+            )
+            self.assertEqual(resp_b.status_code, 201)
+            created = resp_b.json()
+            self.assertEqual([c["feltCode"] for c in created], ["1", "2", "1"])
+        finally:
+            rolls_router._rolls_lot_date_ready = orig_r_ready
+            felts_router._felts_lot_date_ready = orig_f_ready
+            felts_router._felts_code_ready = orig_fc_ready
+
 
 if __name__ == "__main__":
     unittest.main()

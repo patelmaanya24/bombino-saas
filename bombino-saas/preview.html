@@ -2465,7 +2465,7 @@
                   <th>Status</th>
                   <th>Visualizer</th>
                   <th>Code</th>
-                  <th>Lot</th>
+                  <th>Lot / Date</th>
                   <th>Company</th>
                   <th>Product</th>
                   <th>Dimensions</th>
@@ -2487,8 +2487,9 @@
             <table class="tbl">
               <thead>
                 <tr>
+                  <th>Code</th>
                   <th>Dimensions</th>
-                  <th>Lot</th>
+                  <th>Lot / Date</th>
                   <th>Company</th>
                   <th>Product</th>
                   <th>Available Units</th>
@@ -2555,7 +2556,7 @@
                 <tr>
                   <th>Status</th>
                   <th>Code</th>
-                  <th>Lot</th>
+                  <th>Lot / Date</th>
                   <th>Company</th>
                   <th>Product</th>
                   <th>Original Size</th>
@@ -2576,13 +2577,12 @@
               <thead>
                 <tr>
                   <th>Status</th>
+                  <th>Code</th>
                   <th>Dimensions</th>
-                  <th>Lot</th>
+                  <th>Lot / Date</th>
                   <th>Company</th>
                   <th>Product</th>
-                  <th>Total Units Purchased</th>
-                  <th>Units Remaining</th>
-                  <th>Units Sold</th>
+                  <th>Piece</th>
                   <th style="width:70px;text-align:center;">Edit</th>
                 </tr>
               </thead>
@@ -2954,7 +2954,10 @@
                 style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--g500)">(unique batch
                 ID)</span></label>
             <input class="finp" id="addLotCode" placeholder="e.g. LOT-2026-001"
-              style="font-family:'Courier Prime',monospace">
+              style="font-family:'Courier Prime',monospace" oninput="_refreshAutoFeltLotCodes()">
+          </div>
+          <div class="fgrp"><label class="flbl" for="addLotDate">Lot Date *</label>
+            <input class="finp" id="addLotDate" type="date">
           </div>
           <div class="fgrp"><label class="flbl">Category</label>
             <select class="fsel" id="addType" onchange="onAddTypeChange()">
@@ -4232,16 +4235,17 @@
           : '<span class="pi-pill in-stock">In Stock</span>';
         const pct = r.y > 0 ? Math.round((rem / r.y) * 100) : 0;
         const prodName = r.productId ? getProductLabel(r.productId) : '&mdash;';
+        const dateTag = r.lotDate ? `<br><span style="font-size:10px;color:var(--g500);">${_escHtml(_formatDocDate(r.lotDate))}</span>` : '';
         const lotTag = r.lotCode
-          ? `<span style="font-size:10px;color:var(--g500);font-family:'Courier Prime',monospace">${r.lotCode}</span>`
-          : '&mdash;';
+          ? `<span style="font-size:10px;color:var(--g500);font-family:'Courier Prime',monospace">${_escHtml(r.lotCode)}</span>${dateTag}`
+          : (r.lotDate ? `<span style="font-size:10px;color:var(--g500);">${_escHtml(_formatDocDate(r.lotDate))}</span>` : '&mdash;');
         const cutsCount = (r.cuts || []).length;
         const remStyle = isOut ? 'color:#b91c1c;font-weight:700' : 'color:#15803d;font-weight:600';
         return `<tr>
           <td>${pill}</td>
-          <td style="font-weight:600">${r.code}</td>
+          <td style="font-weight:600">${_escHtml(r.code)}</td>
           <td>${lotTag}</td>
-          <td>${r.company}</td>
+          <td>${_escHtml(r.company)}</td>
           <td style="font-size:12px;color:var(--g700);max-width:160px">${prodName}</td>
           <td class="dim-mono">${r.y}&times;${r.x}&thinsp;m</td>
           <td class="dim-mono" style="${remStyle}">${isOut ? '0 m (100% used)' : rem.toFixed(2) + 'm rem (' + pct + '% left)'}</td>
@@ -4249,33 +4253,28 @@
         </tr>`;
       };
 
-      // ── Helper: build a row for one felt ──
-      const feltRowFn = f => {
-        const units = f.units || 0;
-        const isOut = units === 0;
+      // ── Helper: build an individual row for one physical felt piece ──
+      const feltPieceRowFn = p => {
+        const f = p._felt;
+        const isOut = p._isOut;
         const pill = isOut
           ? '<span class="pi-pill sold-out">Sold / Used</span>'
           : '<span class="pi-pill in-stock">In Stock</span>';
         const prodName = f.productId ? getProductLabel(f.productId) : '&mdash;';
+        const dateTag = f.lotDate ? `<br><span style="font-size:10px;color:var(--g500);">${_escHtml(_formatDocDate(f.lotDate))}</span>` : '';
         const lotTag = f.lotCode
-          ? `<span style="font-size:10px;color:var(--g500);font-family:'Courier Prime',monospace">${f.lotCode}</span>`
-          : '&mdash;';
-        const soldUnits = inv.orders
-          .filter(o => o.status === 'FULFILLED')
-          .flatMap(o => (o.items || []))
-          .filter(it => it.type === 'Felt' && it.itemId === f.id)
-          .reduce((s, it) => s + (it.units || 0), 0);
-        const totalPurchased = units + soldUnits;
-        const remStyle = isOut ? 'color:#b91c1c;font-weight:700' : 'color:#15803d;font-weight:600';
+          ? `<span style="font-size:10px;color:var(--g500);font-family:'Courier Prime',monospace">${_escHtml(f.lotCode)}</span>${dateTag}`
+          : (f.lotDate ? `<span style="font-size:10px;color:var(--g500);">${_escHtml(_formatDocDate(f.lotDate))}</span>` : '&mdash;');
+        const pieceLabel = p._total > 1 ? `1 pc <span style="color:var(--g500);font-size:10px;">(#${p._pieceNum}/${p._total})</span>` : '1 pc';
+        const codeCell = f.feltCode ? _escHtml(f.feltCode) : '&mdash;';
         return `<tr>
           <td>${pill}</td>
-          <td style="font-weight:600">${f.code}</td>
+          <td style="font-weight:600;font-family:'Courier Prime',monospace">${codeCell}</td>
+          <td style="font-weight:600">${_escHtml(f.code)}</td>
           <td>${lotTag}</td>
-          <td>${f.company}</td>
+          <td>${_escHtml(f.company)}</td>
           <td style="font-size:12px;color:var(--g700);max-width:160px">${prodName}</td>
-          <td style="text-align:center">${totalPurchased}</td>
-          <td style="text-align:center;${remStyle}">${units}</td>
-          <td style="text-align:center;color:${soldUnits>0?'#b45309':'var(--g400)'}">${soldUnits}</td>
+          <td class="dim-mono" style="text-align:center;font-size:11.5px;">${pieceLabel}</td>
           <td style="text-align:center;"><button type="button" class="btn-eye" onclick="openEditFeltLotModal('${_escHtml(f.lotCode || '')}','${_escHtml(f.id)}')" title="Edit Felt Lot">&#9998;</button></td>
         </tr>`;
       };
@@ -4287,20 +4286,21 @@
         // group by lotCode
         const groups = {}, order = [];
         items.forEach(it => {
-          const key = it.lotCode || '(no lot)';
+          const src = isRollType ? it : it._felt;
+          const key = src.lotCode || '(no lot)';
           if (!groups[key]) { groups[key] = []; order.push(key); }
           groups[key].push(it);
         });
         return order.map(lotKey => {
           const grp = groups[lotKey];
+          const firstSrc = isRollType ? grp[0] : grp[0]._felt;
           const inStockCount = isRollType
             ? grp.filter(r => getRemY(r) >= 0.01).length
-            : grp.filter(f => (f.units || 0) > 0).length;
+            : grp.filter(p => !p._isOut).length;
           const soldCount = grp.length - inStockCount;
-          const co = grp[0].company || '';
-          const totalPieces = isRollType
-            ? grp.length
-            : grp.reduce((s, f) => s + (Number(f.units) || 0), 0);
+          const co = firstSrc.company || '';
+          const ld = firstSrc.lotDate ? ` &nbsp;|&nbsp; ${_escHtml(_formatDocDate(firstSrc.lotDate))}` : '';
+          const totalPieces = grp.length;
           const editLotBtn = (!isRollType && lotKey !== '(no lot)')
             ? `<button type="button" class="btn-outline" style="margin-left:10px;padding:2px 8px;font-size:10.5px;" onclick="openEditFeltLotModal('${_escHtml(lotKey)}')">&#9998; Edit Lot</button>`
             : '';
@@ -4308,7 +4308,7 @@
             <td colspan="${colspan}" style="padding:8px 20px;">
               <span style="font-size:13px;font-weight:800;letter-spacing:.1em">LOT: ${_escHtml(lotKey)}</span>
               &nbsp;&mdash;&nbsp;
-              <span style="font-size:11px;font-weight:600;color:var(--g600)">${totalPieces} piece(s) &nbsp;|&nbsp; ${_escHtml(co)}</span>
+              <span style="font-size:11px;font-weight:600;color:var(--g600)">${totalPieces} piece(s) &nbsp;|&nbsp; ${_escHtml(co)}${ld}</span>
               &nbsp;
               <span class="pi-pill in-stock" style="margin-left:8px">${inStockCount} in stock</span>
               ${soldCount > 0 ? `<span class="pi-pill sold-out" style="margin-left:4px">${soldCount} sold</span>` : ''}
@@ -4325,34 +4325,55 @@
       if (company) rolls = rolls.filter(r => r.company === company);
       if (status === 'in-stock') rolls = rolls.filter(r => getRemY(r) >= 0.01);
       if (status === 'sold-out') rolls = rolls.filter(r => getRemY(r) < 0.01);
-      if (piQ) rolls = rolls.filter(r => `${r.code} ${r.lotCode || ''} ${r.company || ''} ${getProductLabel(r.productId)} ${getProductHsn(r.productId)} ${r.y}x${r.x}`.toLowerCase().includes(piQ));
+      if (piQ) rolls = rolls.filter(r => `${r.code} ${r.lotCode || ''} ${r.lotDate || ''} ${r.company || ''} ${getProductLabel(r.productId)} ${getProductHsn(r.productId)} ${r.y}x${r.x}`.toLowerCase().includes(piQ));
 
       document.getElementById('piRollsBody').innerHTML = makeLotRows(rolls, rollRowFn, 8, true);
 
-      // ── Felts ──
+      // ── Felts (expanded into 1 row per physical piece) ──
       let felts = inv.felts;
       if (company) felts = felts.filter(f => f.company === company);
-      if (status === 'in-stock') felts = felts.filter(f => (f.units || 0) > 0);
-      if (status === 'sold-out') felts = felts.filter(f => (f.units || 0) === 0);
-      if (piQ) felts = felts.filter(f => `${f.code} ${f.lotCode || ''} ${f.company || ''} ${getProductLabel(f.productId)} ${getProductHsn(f.productId)}`.toLowerCase().includes(piQ));
+      if (piQ) felts = felts.filter(f => `${f.feltCode || ''} ${f.code} ${f.lotCode || ''} ${f.lotDate || ''} ${f.company || ''} ${getProductLabel(f.productId)} ${getProductHsn(f.productId)}`.toLowerCase().includes(piQ));
 
-      document.getElementById('piFeltsBody').innerHTML = makeLotRows(felts, feltRowFn, 9, false);
+      let feltPieces = [];
+      felts.forEach(f => {
+        const units = Number(f.units) || 0;
+        const soldUnits = inv.orders
+          .filter(o => o.status === 'FULFILLED')
+          .flatMap(o => (o.items || []))
+          .filter(it => it.type === 'Felt' && it.itemId === f.id)
+          .reduce((s, it) => s + (Number(it.units) || 0), 0);
+        const total = Math.max(1, units + soldUnits);
+        for (let i = 0; i < total; i++) {
+          const isOut = i >= units;
+          if (status === 'in-stock' && isOut) continue;
+          if (status === 'sold-out' && !isOut) continue;
+          feltPieces.push({ _felt: f, _isOut: isOut, _pieceNum: i + 1, _total: total });
+        }
+      });
+
+      document.getElementById('piFeltsBody').innerHTML = makeLotRows(feltPieces, feltPieceRowFn, 8, false);
 
       // ── Summary strip ──
       const allRolls = company ? inv.rolls.filter(r => r.company === company) : inv.rolls;
       const allFelts = company ? inv.felts.filter(f => f.company === company) : inv.felts;
       const rollsInStock  = allRolls.filter(r => getRemY(r) >= 0.01).length;
       const rollsSoldOut  = allRolls.length - rollsInStock;
-      const feltsInStock  = allFelts.filter(f => (f.units || 0) > 0).length;
-      const feltsSoldOut  = allFelts.length - feltsInStock;
-      const totalItems    = allRolls.length + allFelts.length;
+      const soldFeltMap = {};
+      inv.orders
+        .filter(o => o.status === 'FULFILLED')
+        .flatMap(o => (o.items || []))
+        .filter(it => it.type === 'Felt')
+        .forEach(it => { soldFeltMap[it.itemId] = (soldFeltMap[it.itemId] || 0) + (Number(it.units) || 0); });
+      const feltsInStock  = allFelts.reduce((s, f) => s + (Number(f.units) || 0), 0);
+      const feltsSoldOut  = allFelts.reduce((s, f) => s + (soldFeltMap[f.id] || 0), 0);
+      const totalItems    = allRolls.length + feltsInStock + feltsSoldOut;
       const totalInStock  = rollsInStock + feltsInStock;
       const uniqueLots    = new Set([...allRolls, ...allFelts].map(x => x.lotCode).filter(Boolean)).size;
       document.getElementById('piSummary').innerHTML = `
-        <span>&#128230; <strong>${totalItems}</strong> total items purchased${uniqueLots ? ` &nbsp;&middot;&nbsp; <strong>${uniqueLots}</strong> lot(s)` : ''}</span>
+        <span>&#128230; <strong>${totalItems}</strong> total pieces purchased${uniqueLots ? ` &nbsp;&middot;&nbsp; <strong>${uniqueLots}</strong> lot(s)` : ''}</span>
         <span style="color:#15803d">&#9679; <strong>${totalInStock}</strong> in stock</span>
         <span style="color:#dc2626">&#9679; <strong>${totalItems - totalInStock}</strong> sold / fully used</span>
-        <span style="color:var(--g500)">Rolls: ${rollsInStock} in stock, ${rollsSoldOut} used &nbsp;|&nbsp; Felts: ${feltsInStock} in stock, ${feltsSoldOut} used</span>
+        <span style="color:var(--g500)">Rolls: ${rollsInStock} in stock, ${rollsSoldOut} used &nbsp;|&nbsp; Felts: ${feltsInStock} pc in stock, ${feltsSoldOut} pc sold</span>
       `;
     }
 
@@ -4469,7 +4490,7 @@
       let rolls = inv.rolls.filter(r => getRemY(r) >= 0.01);
       if (company) rolls = rolls.filter(r => r.company === company);
       if (product) rolls = rolls.filter(r => r.productId === product);
-      if (invQ) rolls = rolls.filter(r => `${r.code} ${r.lotCode || ''} ${r.company || ''} ${r.status || ''} ${getProductLabel(r.productId)} ${getProductHsn(r.productId)} ${r.y}x${r.x}`.toLowerCase().includes(invQ));
+      if (invQ) rolls = rolls.filter(r => `${r.code} ${r.lotCode || ''} ${r.lotDate || ''} ${r.company || ''} ${r.status || ''} ${getProductLabel(r.productId)} ${getProductHsn(r.productId)} ${r.y}x${r.x}`.toLowerCase().includes(invQ));
 
       const rowFn = r => {
         const rem = getRemY(r);
@@ -4477,7 +4498,10 @@
         const sc = r.status === 'ONGOING' ? 'badge-ongoing' : 'badge-sealed';
         const prodName = r.productId ? getProductLabel(r.productId) : '&mdash;';
         const dotCls = rem < 0.01 ? 'used' : 'active';
-        const lotTag = r.lotCode ? `<span style="font-size:10px;color:var(--g500);font-family:'Courier Prime',monospace">${r.lotCode}</span>` : '&mdash;';
+        const dateTag = r.lotDate ? `<br><span style="font-size:10px;color:var(--g500);">${_escHtml(_formatDocDate(r.lotDate))}</span>` : '';
+        const lotTag = r.lotCode
+          ? `<span style="font-size:10px;color:var(--g500);font-family:'Courier Prime',monospace">${_escHtml(r.lotCode)}</span>${dateTag}`
+          : (r.lotDate ? `<span style="font-size:10px;color:var(--g500);">${_escHtml(_formatDocDate(r.lotDate))}</span>` : '&mdash;');
         return `<tr>
       <td><span class="badge ${sc}">${r.status}</span></td>
       <td><button class="btn-eye" onclick="openViz('${r.id}')">&#128065;</button></td>
@@ -4496,7 +4520,10 @@
       if (view === 'lot') {
         b.innerHTML = _makeGroupRows(rolls,
           r => r.lotCode || '(no lot)',
-          (key, items) => `LOT: ${key} &nbsp;&mdash;&nbsp; ${items.length} piece(s)`,
+          (key, items) => {
+            const ld = items[0]?.lotDate ? ` &nbsp;|&nbsp; ${_escHtml(_formatDocDate(items[0].lotDate))}` : '';
+            return `LOT: ${_escHtml(key)} &nbsp;&mdash;&nbsp; ${items.length} piece(s)${ld}`;
+          },
           rowFn, COLS);
       } else if (view === 'product') {
         b.innerHTML = _makeGroupRows(rolls,
@@ -4518,15 +4545,20 @@
       let felts = inv.felts.filter(f => (f.units || 0) > 0);
       if (company) felts = felts.filter(f => f.company === company);
       if (product) felts = felts.filter(f => f.productId === product);
-      if (invQ) felts = felts.filter(f => `${f.code} ${f.lotCode || ''} ${f.company || ''} ${f.location || ''} ${getProductLabel(f.productId)} ${getProductHsn(f.productId)}`.toLowerCase().includes(invQ));
+      if (invQ) felts = felts.filter(f => `${f.feltCode || ''} ${f.code} ${f.lotCode || ''} ${f.lotDate || ''} ${f.company || ''} ${f.location || ''} ${getProductLabel(f.productId)} ${getProductHsn(f.productId)}`.toLowerCase().includes(invQ));
 
       const rowFn = f => {
         const dotCls = (f.units || 0) === 0 ? 'used' : 'active';
-        const lotTag = f.lotCode ? `<span style="font-size:10px;color:var(--g500);font-family:'Courier Prime',monospace">${f.lotCode}</span>` : '&mdash;';
+        const dateTag = f.lotDate ? `<br><span style="font-size:10px;color:var(--g500);">${_escHtml(_formatDocDate(f.lotDate))}</span>` : '';
+        const lotTag = f.lotCode
+          ? `<span style="font-size:10px;color:var(--g500);font-family:'Courier Prime',monospace">${_escHtml(f.lotCode)}</span>${dateTag}`
+          : (f.lotDate ? `<span style="font-size:10px;color:var(--g500);">${_escHtml(_formatDocDate(f.lotDate))}</span>` : '&mdash;');
+        const feltCodeCell = f.feltCode ? _escHtml(f.feltCode) : '&mdash;';
         return `<tr>
-    <td><span style="display:inline-flex;align-items:center;gap:4px">${f.code}<span class="usage-dot ${dotCls}" title="${dotCls === 'used' ? 'Fully used' : 'Has stock'}"></span></span></td>
+    <td style="font-weight:600;font-family:'Courier Prime',monospace">${feltCodeCell}</td>
+    <td><span style="display:inline-flex;align-items:center;gap:4px">${_escHtml(f.code)}<span class="usage-dot ${dotCls}" title="${dotCls === 'used' ? 'Fully used' : 'Has stock'}"></span></span></td>
     <td>${lotTag}</td>
-    <td>${f.company}</td>
+    <td>${_escHtml(f.company)}</td>
     <td style="font-size:12px;color:var(--g700);max-width:180px">${f.productId ? getProductLabel(f.productId) : '&mdash;'}</td>
     <td>${f.units}</td>
     <td style="font-size:12px;color:${f.location ? 'var(--black)' : 'var(--g300)'}">${f.location || '&mdash;'}</td>
@@ -4538,11 +4570,14 @@
   </tr>`;
       };
 
-      const COLS = 8;
+      const COLS = 9;
       if (view === 'lot') {
         b.innerHTML = _makeGroupRows(felts,
           f => f.lotCode || '(no lot)',
-          (key, items) => `LOT: ${_escHtml(key)} &nbsp;&mdash;&nbsp; ${items.reduce((s, f) => s + (Number(f.units) || 0), 0)} piece(s)${key !== '(no lot)' ? ` <button type="button" class="btn-outline" style="margin-left:10px;padding:2px 8px;font-size:10.5px;" onclick="openEditFeltLotModal('${_escHtml(key)}')">&#9998; Edit Lot</button>` : ''}`,
+          (key, items) => {
+            const ld = items[0]?.lotDate ? ` &nbsp;|&nbsp; ${_escHtml(_formatDocDate(items[0].lotDate))}` : '';
+            return `LOT: ${_escHtml(key)} &nbsp;&mdash;&nbsp; ${items.reduce((s, f) => s + (Number(f.units) || 0), 0)} piece(s)${ld}${key !== '(no lot)' ? ` <button type="button" class="btn-outline" style="margin-left:10px;padding:2px 8px;font-size:10.5px;" onclick="openEditFeltLotModal('${_escHtml(key)}')">&#9998; Edit Lot</button>` : ''}`;
+          },
           rowFn, COLS);
       } else if (view === 'product') {
         b.innerHTML = _makeGroupRows(felts,
@@ -4572,6 +4607,46 @@
         alert('Failed to delete roll: ' + err.message);
       }
     }
+    // ── FELT CODE SEQUENCE HELPERS ──
+    function _getNextFeltCode(lotCode, extraVals) {
+      const key = (lotCode || '').trim();
+      let maxNum = 0;
+      inv.felts.forEach(f => {
+        if ((f.lotCode || '').trim() !== key) return;
+        const s = String(f.feltCode || '').trim();
+        if (/^\d+$/.test(s)) maxNum = Math.max(maxNum, parseInt(s, 10));
+      });
+      if (Array.isArray(extraVals)) {
+        extraVals.forEach(v => {
+          const s = String(v || '').trim();
+          if (/^\d+$/.test(s)) maxNum = Math.max(maxNum, parseInt(s, 10));
+        });
+      }
+      return maxNum + 1;
+    }
+
+    function _refreshAutoFeltLotCodes() {
+      const type = document.getElementById('addType')?.value;
+      if (type !== 'Felt') return;
+      const lotCode = (document.getElementById('addLotCode')?.value || '').trim();
+      const rows = Array.from(document.querySelectorAll('#lotItemsBody tr'));
+      const used = [];
+      // First reserve any manually entered codes
+      rows.forEach(tr => {
+        const inp = tr.querySelector('.lot-felt-code-input');
+        if (inp && inp.dataset.auto !== '1' && inp.value.trim()) {
+          used.push(inp.value.trim());
+        }
+      });
+      let nextNum = _getNextFeltCode(lotCode, used);
+      rows.forEach(tr => {
+        const inp = tr.querySelector('.lot-felt-code-input');
+        if (inp && inp.dataset.auto === '1') {
+          inp.value = String(nextNum++);
+        }
+      });
+    }
+
     // ── EDIT FELT PURCHASE ORDER LOT ──
     let _editFeltLotDeletedIds = [];
     let _editFeltLotRowCounter = 0;
@@ -4592,6 +4667,8 @@
       if (!targetFelts.length) return alert('No felt items found for this lot.');
 
       document.getElementById('eflLotCode').value = targetFelts[0].lotCode || '';
+      const eflDate = document.getElementById('eflLotDate');
+      if (eflDate) eflDate.value = targetFelts[0].lotDate || '';
       document.getElementById('eflCompany').value = targetFelts[0].company || 'Bombino';
       document.getElementById('eflTitle').textContent = targetFelts[0].lotCode
         ? `Edit Felt Lot — ${targetFelts[0].lotCode}`
@@ -4611,8 +4688,15 @@
       tr.dataset.feltId = isExisting ? felt.id : '';
       tr.style.borderTop = '1px solid var(--g200)';
       const prodOpts = _lotProductOptionsHtml('Felt', felt?.productId || '');
+      let defaultCode = felt?.feltCode || '';
+      if (!isExisting && !defaultCode) {
+        const lotCode = (document.getElementById('eflLotCode')?.value || '').trim();
+        const existingInModal = Array.from(tbody.querySelectorAll('.efl-code')).map(el => el.value.trim());
+        defaultCode = String(_getNextFeltCode(lotCode, existingInModal));
+      }
       tr.innerHTML = `
         <td style="padding:4px 6px;color:var(--g500);width:28px;">${idx}</td>
+        <td style="padding:4px;"><input type="text" class="finp efl-code" value="${_escHtml(defaultCode)}" placeholder="1" style="font-size:12px;padding:4px 6px;width:68px;font-family:'Courier Prime',monospace;"></td>
         <td style="padding:4px;"><input type="text" class="finp efl-dim" value="${_escHtml(felt?.code || '')}" placeholder="e.g. 4860mm x 1930mm x 10mm" style="font-size:12px;padding:4px 6px;min-width:190px;"></td>
         <td style="padding:4px;"><select class="fsel efl-prod" style="font-size:12px;padding:4px 6px;min-width:180px;">${prodOpts}</select></td>
         <td style="padding:4px;"><input type="number" class="finp efl-units" step="1" min="0" value="${felt?.units ?? 0}" style="font-size:12px;padding:4px 6px;width:85px;"></td>
@@ -4644,6 +4728,7 @@
       errEl.style.display = 'none';
 
       const lotCode = document.getElementById('eflLotCode').value.trim();
+      const lotDate = (document.getElementById('eflLotDate')?.value || '').trim();
       const company = document.getElementById('eflCompany').value;
       const rows = Array.from(document.querySelectorAll('#eflRowsBody tr'));
       if (!rows.length && !_editFeltLotDeletedIds.length) return showErr('Keep at least one item or cancel.');
@@ -4652,15 +4737,16 @@
       const creates = [];
       for (const tr of rows) {
         const feltId = tr.dataset.feltId;
+        const feltCode = (tr.querySelector('.efl-code')?.value || '').trim();
         const code = tr.querySelector('.efl-dim').value.trim();
         const productId = tr.querySelector('.efl-prod').value || null;
         const units = parseInt(tr.querySelector('.efl-units').value, 10);
         if (!code) return showErr('Each row must have dimensions.');
         if (isNaN(units) || units < 0) return showErr(`Row "${code}": units must be 0 or greater.`);
         if (feltId) {
-          updates.push({ id: feltId, code, productId, units, company, lotCode });
+          updates.push({ id: feltId, feltCode, code, productId, units, company, lotCode, lotDate });
         } else {
-          creates.push({ id: Date.now() + '_' + Math.random().toString(36).slice(2, 6), code, company, units, productId, lotCode });
+          creates.push({ id: Date.now() + '_' + Math.random().toString(36).slice(2, 6), feltCode, code, company, units, productId, lotCode, lotDate });
         }
       }
 
@@ -4669,7 +4755,7 @@
       try {
         const tasks = [];
         updates.forEach(u => {
-          tasks.push(api.updateFelt(u.id, { code: u.code, productId: u.productId, units: u.units, company: u.company, lotCode: u.lotCode }).then(res => {
+          tasks.push(api.updateFelt(u.id, { feltCode: u.feltCode, code: u.code, productId: u.productId, units: u.units, company: u.company, lotCode: u.lotCode, lotDate: u.lotDate }).then(res => {
             const target = inv.felts.find(f => f.id === u.id);
             if (target) Object.assign(target, res || u);
           }));
@@ -5619,6 +5705,8 @@
       document.getElementById('addModalTitle').textContent = 'Add Lot — ' + (type === 'Roll' ? 'Belt / Roll' : 'Felt');
       document.getElementById('addType').value = type;
       document.getElementById('addLotCode').value = '';
+      const ldEl = document.getElementById('addLotDate');
+      if (ldEl) ldEl.value = new Date().toISOString().slice(0, 10);
       document.getElementById('addErr').style.display = 'none';
       _populateProductDropdown(type);
       document.getElementById('addProduct').value = '';
@@ -5659,7 +5747,7 @@
       const head = document.getElementById('lotItemsHead');
       head.innerHTML = isRoll
         ? `<th>#</th><th>Item Code *</th><th>Product</th><th>Y Length (m) *</th><th>X Width (m) *</th><th></th>`
-        : `<th>#</th><th>Dimensions *</th><th>Product</th><th>Units *</th><th></th>`;
+        : `<th>#</th><th>Code *</th><th>Dimensions *</th><th>Product</th><th>Units *</th><th></th>`;
       document.getElementById('lotItemsBody').innerHTML = '';
     }
 
@@ -5671,31 +5759,46 @@
       const prodOpts = _lotProductOptionsHtml(cat, defaultProductId);
       const tbody = document.getElementById('lotItemsBody');
       const idx = ++_lotRowCount;
+      const rowNum = tbody.children.length + 1;
       const tr = document.createElement('tr');
       tr.id = `lotRow_${idx}`;
-      tr.innerHTML = isRoll
-        ? `<td style="color:var(--g500);width:32px">${idx}</td>
-           <td><input type="text" placeholder="e.g. BR-${String(idx).padStart(3, '0')}" class="lot-code-input"></td>
+      if (isRoll) {
+        tr.innerHTML = `<td style="color:var(--g500);width:32px">${rowNum}</td>
+           <td><input type="text" placeholder="e.g. BR-${String(rowNum).padStart(3, '0')}" class="lot-code-input"></td>
            <td><select class="fsel lot-product-select" style="min-width:170px">${prodOpts}</select></td>
            <td><input type="number" step="0.1" min="0" placeholder="100" class="lot-y-input"></td>
            <td><input type="number" step="0.01" min="0" placeholder="1.9" class="lot-x-input"></td>
-           <td><button type="button" onclick="removeLotRow('lotRow_${idx}')" style="background:none;border:none;cursor:pointer;color:var(--red);font-size:15px">&#10005;</button></td>`
-        : `<td style="color:var(--g500);width:32px">${idx}</td>
+           <td><button type="button" onclick="removeLotRow('lotRow_${idx}')" style="background:none;border:none;cursor:pointer;color:var(--red);font-size:15px">&#10005;</button></td>`;
+      } else {
+        const lotCode = (document.getElementById('addLotCode')?.value || '').trim();
+        const existingCodes = Array.from(tbody.querySelectorAll('.lot-felt-code-input')).map(el => el.value.trim());
+        const nextFeltCode = _getNextFeltCode(lotCode, existingCodes);
+        tr.innerHTML = `<td style="color:var(--g500);width:32px">${rowNum}</td>
+           <td><input type="text" value="${nextFeltCode}" data-auto="1" oninput="this.dataset.auto='0'" placeholder="e.g. 1" class="lot-felt-code-input" style="width:68px;font-family:'Courier Prime',monospace"></td>
            <td><input type="text" placeholder="e.g. 2400mm x 1200mm" class="lot-code-input"></td>
            <td><select class="fsel lot-product-select" style="min-width:170px">${prodOpts}</select></td>
            <td><input type="number" step="1" min="0" placeholder="10" class="lot-u-input"></td>
            <td><button type="button" onclick="removeLotRow('lotRow_${idx}')" style="background:none;border:none;cursor:pointer;color:var(--red);font-size:15px">&#10005;</button></td>`;
+      }
       tbody.appendChild(tr);
     }
     function addLotRow() { _addLotRow(); }
     function removeLotRow(id) {
       const el = document.getElementById(id);
-      if (el && document.getElementById('lotItemsBody').children.length > 1) el.remove();
+      if (el && document.getElementById('lotItemsBody').children.length > 1) {
+        el.remove();
+        _refreshAutoFeltLotCodes();
+        Array.from(document.getElementById('lotItemsBody').querySelectorAll('tr')).forEach((tr, i) => {
+          const td0 = tr.querySelector('td');
+          if (td0) td0.textContent = String(i + 1);
+        });
+      }
     }
 
     async function saveLot() {
       const type = document.getElementById('addType').value;
       const lotCode = document.getElementById('addLotCode').value.trim();
+      const lotDate = (document.getElementById('addLotDate')?.value || '').trim();
       const company = document.getElementById('addCompany').value;
       const productId = document.getElementById('addProduct').value || null;
       const isRoll = type === 'Roll';
@@ -5703,6 +5806,7 @@
       const showErr = msg => { errEl.textContent = msg; errEl.style.display = 'block'; };
 
       if (!lotCode) return showErr('Lot Code is required.');
+      if (!lotDate) return showErr('Lot Date is required.');
       // Check uniqueness
       const existingCodes = [...inv.rolls, ...inv.felts].map(x => x.lotCode).filter(Boolean);
       if (existingCodes.includes(lotCode) && !confirm(`Lot code "${lotCode}" already exists. Add to it anyway?`)) return;
@@ -5711,6 +5815,7 @@
       if (!rows.length) return showErr('Add at least one item row.');
 
       const items = [];
+      const usedFeltCodes = [];
       for (const row of rows) {
         const code = row.querySelector('.lot-code-input').value.trim();
         const rowProductId = row.querySelector('.lot-product-select')?.value || productId || null;
@@ -5721,9 +5826,12 @@
           if (y <= 0 || x <= 0) return showErr(`Row "${code}": Y and X must be > 0.`);
           items.push({ code, y, x, productId: rowProductId });
         } else {
+          const rawFeltCode = (row.querySelector('.lot-felt-code-input')?.value || '').trim();
+          const feltCode = rawFeltCode || String(_getNextFeltCode(lotCode, usedFeltCodes));
+          usedFeltCodes.push(feltCode);
           const units = parseInt(row.querySelector('.lot-u-input').value) || 0;
           if (units <= 0) return showErr(`Row "${code}": units must be > 0.`);
-          items.push({ code, units, productId: rowProductId });
+          items.push({ feltCode, code, units, productId: rowProductId });
         }
       }
 
@@ -5731,9 +5839,9 @@
       items.forEach(item => {
         const id = Date.now() + '_' + Math.random().toString(36).slice(2, 6);
         if (isRoll) {
-          batchPayload.push({ id, code: item.code, company, y: item.y, x: item.x, status: 'SEAL PACKED', cuts: [], productId: item.productId, lotCode });
+          batchPayload.push({ id, code: item.code, company, y: item.y, x: item.x, status: 'SEAL PACKED', cuts: [], productId: item.productId, lotCode, lotDate });
         } else {
-          batchPayload.push({ id, code: item.code, company, units: item.units, productId: item.productId, lotCode });
+          batchPayload.push({ id, feltCode: item.feltCode, code: item.code, company, units: item.units, productId: item.productId, lotCode, lotDate });
         }
       });
 
@@ -5880,12 +5988,13 @@
         if (!q) return true;
         const pName = getProductLabel(it.productId);
         const pHsn = getProductHsn(it.productId);
-        return `${it.code || ''} ${it.lotCode || ''} ${it.company || ''} ${pName} ${pHsn}`.toLowerCase().includes(q);
+        return `${it.feltCode || ''} ${it.code || ''} ${it.lotCode || ''} ${it.company || ''} ${pName} ${pHsn}`.toLowerCase().includes(q);
       });
       list.forEach(it => {
         const pName = it.productId ? ` — ${getProductLabel(it.productId)}` : '';
         const rem = t === 'Roll' ? ` (${getRemY(it).toFixed(1)}m rem)` : ` (${it.units || 0} units)`;
-        sel.innerHTML += `<option value="${_escHtml(it.id)}">${_escHtml(it.code)}${_escHtml(rem)}${_escHtml(pName)}</option>`;
+        const codePrefix = (t === 'Felt' && it.feltCode) ? `[${it.feltCode}] ` : '';
+        sel.innerHTML += `<option value="${_escHtml(it.id)}">${_escHtml(codePrefix)}${_escHtml(it.code)}${_escHtml(rem)}${_escHtml(pName)}</option>`;
       });
       if (prev && list.some(x => x.id === prev)) sel.value = prev;
     }
@@ -7818,8 +7927,12 @@
       const newFelt = {
         id: newFeltId,
         code: felt.code,
+        feltCode: felt.feltCode || '',
         company: felt.company,
         units: o.units || 0,
+        productId: felt.productId || null,
+        lotCode: felt.lotCode || null,
+        lotDate: felt.lotDate || '',
         location: locationText
       };
       const reversedAt = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -9755,6 +9868,10 @@
               <input class="finp" id="eflLotCode" placeholder="e.g. 260731" style="font-family:'Courier Prime',monospace">
             </div>
             <div class="fgrp">
+              <label class="flbl" for="eflLotDate">Lot Date</label>
+              <input class="finp" id="eflLotDate" type="date">
+            </div>
+            <div class="fgrp">
               <label class="flbl" for="eflCompany">Company</label>
               <select class="fsel" id="eflCompany">
                 <option value="Bombino">Bombino</option>
@@ -9772,6 +9889,7 @@
               <thead>
                 <tr style="background:var(--g100);">
                   <th style="padding:5px 6px;width:28px;">#</th>
+                  <th style="padding:5px 6px;width:76px;text-align:left;">Code</th>
                   <th style="padding:5px 6px;text-align:left;">Dimensions *</th>
                   <th style="padding:5px 6px;text-align:left;">Product</th>
                   <th style="padding:5px 6px;width:90px;">Units *</th>
