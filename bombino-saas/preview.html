@@ -5245,6 +5245,16 @@
       if (esm) esm.addEventListener('click', e => { if (e.target === esm) closeEditSizeModal(); });
     });
 
+    function _getOrderInvoiceNo(o) {
+      return (o && o.docFields && String(o.docFields.i_invoiceNo || '').trim()) || (o && o.id) || '';
+    }
+
+    function _getBillInvoiceNo(b) {
+      const ord = (b && b.orderId) ? inv.orders.find(o => o.id === b.orderId) : null;
+      if (ord) return _getOrderInvoiceNo(ord);
+      return (b && b.id) || '';
+    }
+
     function _getOrderDisplayDate(o) {
       return (o && o.docFields && String(o.docFields.i_invoiceDate || '').trim()) || (o && o.date) || '';
     }
@@ -5258,7 +5268,7 @@
       const b = document.getElementById('ordersBody');
       const oq = (document.getElementById('ordersSearch')?.value || '').trim().toLowerCase();
       const ordersList = oq
-        ? inv.orders.filter(o => `${o.id} ${o.customer || ''} ${o.address || ''} ${o.state || ''} ${o.gstin || ''} ${o.type || ''} ${o.code || ''} ${o.status || ''} ${_getOrderDisplayDate(o)} ${o.date || ''} ${(o.items || []).map(it => it.code || '').join(' ')}`.toLowerCase().includes(oq))
+        ? inv.orders.filter(o => `${_getOrderInvoiceNo(o)} ${o.id} ${o.customer || ''} ${o.address || ''} ${o.state || ''} ${o.gstin || ''} ${o.type || ''} ${o.code || ''} ${o.status || ''} ${_getOrderDisplayDate(o)} ${o.date || ''} ${(o.items || []).map(it => it.code || '').join(' ')}`.toLowerCase().includes(oq))
         : inv.orders;
       if (!ordersList.length) { b.innerHTML = `<tr><td class="empty-td" colspan="10">${oq ? 'No orders match your search' : 'No orders yet'}</td></tr>`; return; }
       const cl = { TL: 'Top-Left', TR: 'Top-Right', BL: 'Bottom-Left', BR: 'Bottom-Right' };
@@ -5287,7 +5297,7 @@
             : `<button class="btn-reverse" onclick="openRollReversalModal('${o.id}')" title="Reverse this belt order">&#8617; Reverse</button>`)
           : '';
         return `<tr>
-      <td class="dim-mono" style="font-size:12px">${_escHtml(o.id)}</td>
+      <td class="dim-mono" style="font-size:12px" title="${_escHtml(o.id)}">${_escHtml(_getOrderInvoiceNo(o))}</td>
       <td><strong>${_escHtml(o.customer || '')}</strong><br><span style="font-size:11px;color:#777">${_escHtml(o.address || '')}</span></td>
       <td><span class="badge ${o.type === 'Roll' ? 'badge-ongoing' : 'badge-sealed'}">${_escHtml(o.type || '')}</span></td>
       <td class="dim-mono">${_escHtml(dispCode === '&mdash;' ? '' : dispCode) || '&mdash;'}</td>
@@ -5312,7 +5322,7 @@
       const o = inv.orders.find(x => String(x.id) === String(id));
       if (!o) return;
       _editOrderId = o.id;
-      document.getElementById('eoId').value = o.id;
+      document.getElementById('eoId').value = _getOrderInvoiceNo(o);
       document.getElementById('eoDate').value = _getOrderDisplayDate(o);
       document.getElementById('eoCompany').value = (o.company === 'TKB Impex') ? 'TKB Impex' : 'Bombino';
       document.getElementById('eoType').value = o.type === 'Felt' ? 'Felt' : 'Roll';
@@ -7957,7 +7967,7 @@
       const view = document.getElementById('billsView')?.value || 'flat';
       const bq = (document.getElementById('billsSearch')?.value || '').trim().toLowerCase();
 
-      const matchBill = b => !bq || `${b.id} ${b.type || ''} ${b.customer || ''} ${b.address || ''} ${b.code || ''} ${b.orderId || ''} ${_getBillDisplayDate(b)} ${b.date || ''}`.toLowerCase().includes(bq);
+      const matchBill = b => !bq || `${_getBillInvoiceNo(b)} ${b.id} ${b.type || ''} ${b.customer || ''} ${b.address || ''} ${b.code || ''} ${b.orderId || ''} ${_getBillDisplayDate(b)} ${b.date || ''}`.toLowerCase().includes(bq);
       const rollBills = inv.bills.filter(b => b.type === 'Roll' && matchBill(b));
       const feltBills = inv.bills.filter(b => b.type === 'Felt' && matchBill(b));
       const allFiltered = inv.bills.filter(matchBill);
@@ -7976,7 +7986,7 @@
       `;
 
       rb.innerHTML = rollBills.length ? rollBills.map(b => `<tr>
-    <td class="dim-mono" style="font-size:11px">${_escHtml(b.id)}</td>
+    <td class="dim-mono" style="font-size:11px" title="${_escHtml(b.id)}">${_escHtml(_getBillInvoiceNo(b))}</td>
     <td><strong>${_escHtml(b.customer || '')}</strong><br><span style="font-size:11px;color:#777">${_escHtml(b.address || '')}</span></td>
     <td class="dim-mono">${_escHtml(b.code || '') || '&mdash;'}</td>
     <td class="dim-mono">${b.y != null && b.x != null ? `${b.y}\u00d7${b.x}m` : '&mdash;'}</td>
@@ -7987,7 +7997,7 @@
   </tr>`).join('') : `<tr><td class="empty-td" colspan="8">${bq ? 'No roll bills match your search' : 'No roll bills yet'}</td></tr>`;
 
       fb.innerHTML = feltBills.length ? feltBills.map(b => `<tr>
-    <td class="dim-mono" style="font-size:11px">${_escHtml(b.id)}</td>
+    <td class="dim-mono" style="font-size:11px" title="${_escHtml(b.id)}">${_escHtml(_getBillInvoiceNo(b))}</td>
     <td><strong>${_escHtml(b.customer || '')}</strong><br><span style="font-size:11px;color:#777">${_escHtml(b.address || '')}</span></td>
     <td class="dim-mono">${_escHtml(b.code || '') || '&mdash;'}</td>
     <td class="dim-mono">${b.units || 1}</td>
@@ -8018,13 +8028,13 @@
                 ? (b.y != null && b.x != null ? `${b.y}\u00d7${b.x}m` : '&mdash;')
                 : `${b.units || 1} units`;
               return `<tr>
-                <td class="dim-mono" style="font-size:11px">${_escHtml(b.id)}</td>
+                <td class="dim-mono" style="font-size:11px" title="${_escHtml(b.id)}">${_escHtml(_getBillInvoiceNo(b))}</td>
                 <td><span class="badge ${b.type === 'Roll' ? 'badge-ongoing' : 'badge-sealed'}">${_escHtml(b.type || '')}</span></td>
                 <td><strong>${_escHtml(b.customer || '')}</strong><br><span style="font-size:11px;color:#777">${_escHtml(b.address || '')}</span></td>
                 <td class="dim-mono">${_escHtml(b.code || '') || '&mdash;'}</td>
                 <td class="dim-mono">${qtySize}</td>
                 <td class="dim-mono"><strong>&#8377;${(b.totalPrice || 0).toFixed(2)}</strong></td>
-                <td style="font-size:11px;color:#777">${_escHtml(b.date || '')}</td>
+                <td style="font-size:11px;color:#777">${_escHtml(_getBillDisplayDate(b))}</td>
                 <td>${actionsHtml(b)}</td>
               </tr>`;
             }).join('');
@@ -8048,7 +8058,7 @@
       const b = inv.bills.find(x => String(x.id) === String(id));
       if (!b) return;
       _editBillId = b.id;
-      document.getElementById('ebId').value = b.id;
+      document.getElementById('ebId').value = _getBillInvoiceNo(b);
       document.getElementById('ebType').value = b.type === 'Felt' ? 'Felt' : 'Roll';
       document.getElementById('ebDate').value = b.date || '';
       document.getElementById('ebCust').value = b.customer || '';
@@ -9309,6 +9319,7 @@
       if (!order) return;
       order.docFields = overrides ? { ...overrides } : {};
       const newInvDate = (!isQuotation && overrides && overrides.i_invoiceDate) ? String(overrides.i_invoiceDate).trim() : '';
+      const newInvNo = (!isQuotation && overrides && overrides.i_invoiceNo) ? String(overrides.i_invoiceNo).trim() : '';
       if (newInvDate) {
         order.date = newInvDate;
         inv.bills.forEach(b => { if (b.orderId === order.id) b.date = newInvDate; });
@@ -9323,6 +9334,10 @@
         const patch = { docFields: order.docFields, ...(newInvDate ? { date: newInvDate } : {}) };
         renderOrders();
         renderBills();
+        if (newInvNo) {
+          const subEl = document.getElementById('previewSub');
+          if (subEl) subEl.textContent = `Tax Invoice \u2014 ${newInvNo}`;
+        }
         api.updateOrder(order.id, patch).catch(err => {
           console.error('Failed to save invoice fields:', err);
           showApiError('Failed to save invoice fields: ' + err.message);
@@ -9442,7 +9457,7 @@
         if (titleEl) titleEl.textContent = '\u{1F4C4} Tax Invoice';
         if (subEl) {
           subEl.textContent = window._billIsApprovedView
-            ? `Tax Invoice \u2014 ${(window._billOrder && window._billOrder.id) || ''}`
+            ? `Tax Invoice \u2014 ${_getOrderInvoiceNo(window._billOrder)}`
             : 'Review bill before finalizing';
         }
       }
