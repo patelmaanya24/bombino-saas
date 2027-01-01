@@ -82,7 +82,8 @@ SELECT json_build_object(
         SELECT json_agg(row_to_json(t)) FROM (
             SELECT id, code, COALESCE(felt_code, '') AS "feltCode", company, units,
                    product_id AS "productId", lot_code AS "lotCode",
-                   COALESCE(lot_date, '') AS "lotDate"
+                   COALESCE(lot_date, '') AS "lotDate",
+                   COALESCE(reorder_meta, '{}'::json) AS "reorderMeta"
             FROM felts WHERE is_deleted = false
             ORDER BY COALESCE(lot_code, '') ASC,
                      CASE WHEN felt_code ~ '^[0-9]+$' THEN felt_code::int ELSE 2147483647 END ASC,
@@ -237,6 +238,7 @@ async def get_sync_token(db: AsyncSession = Depends(get_db)):
     await rolls.ensure_rolls_lot_date_column(db)
     await felts.ensure_felts_lot_date_column(db)
     await felts.ensure_felts_code_column(db)
+    await felts.ensure_felts_reorder_meta_column(db)
     token = (await db.execute(_SYNC_TOKEN_SQL)).scalar_one()
     return {"token": token}
 
@@ -250,6 +252,7 @@ async def get_full_state(db: AsyncSession = Depends(get_db)):
     await rolls.ensure_rolls_lot_date_column(db)
     await felts.ensure_felts_lot_date_column(db)
     await felts.ensure_felts_code_column(db)
+    await felts.ensure_felts_reorder_meta_column(db)
     payload = (await db.execute(_STATE_SQL)).scalar_one()
     raw_clients = payload.get("clients") or []
     return {

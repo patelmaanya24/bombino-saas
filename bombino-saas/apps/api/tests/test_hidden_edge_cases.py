@@ -354,10 +354,12 @@ class TestNewEndpointsAndValidation(unittest.TestCase):
         orig_r_ready = rolls_router._rolls_lot_date_ready
         orig_f_ready = felts_router._felts_lot_date_ready
         orig_fc_ready = felts_router._felts_code_ready
+        orig_rm_ready = felts_router._felts_reorder_meta_ready
         try:
             rolls_router._rolls_lot_date_ready = True
             felts_router._felts_lot_date_ready = True
             felts_router._felts_code_ready = True
+            felts_router._felts_reorder_meta_ready = True
             client = TestClient(main.app)
 
             r_res = MagicMock()
@@ -402,6 +404,7 @@ class TestNewEndpointsAndValidation(unittest.TestCase):
             rolls_router._rolls_lot_date_ready = orig_r_ready
             felts_router._felts_lot_date_ready = orig_f_ready
             felts_router._felts_code_ready = orig_fc_ready
+            felts_router._felts_reorder_meta_ready = orig_rm_ready
 
     def test_clients_saved_as_general_and_listed_flat(self) -> None:
         from unittest.mock import MagicMock
@@ -453,9 +456,11 @@ class TestNewEndpointsAndValidation(unittest.TestCase):
 
         orig_ld = felts_router._felts_lot_date_ready
         orig_fc = felts_router._felts_code_ready
+        orig_rm = felts_router._felts_reorder_meta_ready
         try:
             felts_router._felts_lot_date_ready = True
             felts_router._felts_code_ready = True
+            felts_router._felts_reorder_meta_ready = True
 
             f_stock = Felt(id="f-stock", code="3950MM (13') X 1730MM (68\") X 8MM", felt_code="1", company="TKB Impex", units=1, lot_code="260731", lot_date="")
             f_sold = Felt(id="f-sold", code="3950MM (13') X 1730MM (68\") X 8MM", felt_code="2", company="TKB Impex", units=0, lot_code="260731", lot_date="")
@@ -463,8 +468,10 @@ class TestNewEndpointsAndValidation(unittest.TestCase):
 
             res_mock = MagicMock()
             res_mock.scalars.return_value.all.return_value = [f_stock, f_sold, f_other]
+            orders_mock = MagicMock()
+            orders_mock.all.return_value = []
             mock_db = AsyncMock()
-            mock_db.execute = AsyncMock(return_value=res_mock)
+            mock_db.execute = AsyncMock(side_effect=[res_mock, orders_mock])
             main.app.dependency_overrides[database.get_db] = lambda: mock_db
 
             client = TestClient(main.app)
@@ -477,7 +484,7 @@ class TestNewEndpointsAndValidation(unittest.TestCase):
                     "mode": "reorder",
                     "rows": [
                         {"feltCode": "1", "code": "4860 (16') × 1930 (76\") × 10mm", "units": 1},
-                        {"feltCode": "18", "code": "3950 (13') × 1730 (68\") × 8mm", "units": 0},
+                        {"feltCode": "18", "code": "3950 (13') × 1730 (68\") × 8mm", "units": 0, "clientName": "Jay Gopal", "saleDate": "03-12-26"},
                         {"feltCode": "20", "code": "3950 (13') × 1730 (68\") × 8mm", "units": 1},
                     ],
                 },
@@ -487,11 +494,16 @@ class TestNewEndpointsAndValidation(unittest.TestCase):
             self.assertEqual(body["mode"], "reorder")
             self.assertEqual(body["updated"], 3)
             self.assertEqual(body["unmatched"], [])
-            # IDs preserved and sold row placed on code 18
+            # IDs preserved and sold row placed on code 18 with DB-persisted reorderMeta
             by_id = {f["id"]: f["feltCode"] for f in body["felts"]}
             self.assertEqual(by_id["f-other"], "1")
             self.assertEqual(by_id["f-sold"], "18")
             self.assertEqual(by_id["f-stock"], "20")
+            sold_row = next(f for f in body["felts"] if f["id"] == "f-sold")
+            stock_row = next(f for f in body["felts"] if f["id"] == "f-stock")
+            self.assertTrue(sold_row["reorderMeta"]["eligible"])
+            self.assertEqual(sold_row["reorderMeta"]["clientName"], "Jay Gopal")
+            self.assertEqual(stock_row["reorderMeta"], {})
 
             # Create mode only creates felt rows (does NOT create orders/bills)
             empty_res = MagicMock()
@@ -524,6 +536,7 @@ class TestNewEndpointsAndValidation(unittest.TestCase):
         finally:
             felts_router._felts_lot_date_ready = orig_ld
             felts_router._felts_code_ready = orig_fc
+            felts_router._felts_reorder_meta_ready = orig_rm
 
 
 if __name__ == "__main__":

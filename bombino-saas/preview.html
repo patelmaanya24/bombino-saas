@@ -4713,6 +4713,15 @@
     }
 
     function _clearReorderSoldFelt(feltId) {
+      const f = inv.felts.find(x => x.id === feltId);
+      if (f) f.reorderMeta = {};
+      // Persist clear to Postgres so other devices immediately stop showing Create Invoice
+      if (feltId) {
+        api.updateFelt(feltId, { reorderMeta: {} }).catch(err => {
+          console.error('Failed to clear reorderMeta:', err);
+        });
+      }
+      // Also clean up any legacy localStorage entry from before DB persistence
       const map = _getReorderSoldMeta();
       if (map && Object.prototype.hasOwnProperty.call(map, feltId)) {
         delete map[feltId];
@@ -4722,10 +4731,10 @@
 
     function _isReorderInvoiceEligible(feltId) {
       if (!feltId) return false;
-      const map = _getReorderSoldMeta();
-      if (!Object.prototype.hasOwnProperty.call(map, feltId)) return false;
       if (_hasActiveOrderForFelt(feltId)) return false;
-      return true;
+      const f = inv.felts.find(x => x.id === feltId);
+      if (f && f.reorderMeta && f.reorderMeta.eligible === true) return true;
+      return false;
     }
 
     function openFeltBulkSyncModal(presetLot) {
@@ -4922,7 +4931,7 @@
     function openReorderInvoiceForFelt(feltId) {
       const felt = inv.felts.find(f => f.id === feltId);
       if (!felt) return alert('Felt record not found.');
-      const entry = (_getReorderSoldMeta())[feltId] || {};
+      const entry = (felt.reorderMeta && felt.reorderMeta.eligible) ? felt.reorderMeta : {};
 
       // Open Place Order modal in normal way, then hydrate specifically for this reordered sold-out piece
       openOrderModal(null, 'Felt');
@@ -5002,7 +5011,15 @@
           company,
           productId,
           mode,
-          rows: _fbsParsedRows.map(r => ({ feltCode: r.feltCode, code: r.code, units: r.units })),
+          rows: _fbsParsedRows.map(r => ({
+            feltCode: r.feltCode,
+            code: r.code,
+            units: r.units,
+            clientName: r.clientName || '',
+            saleDate: r.date || '',
+            price: r.price || 0,
+            note: r.note || '',
+          })),
         });
         // Merge updated/created felts into local state immediately
         if (Array.isArray(res?.felts)) {
@@ -5012,25 +5029,9 @@
           res.felts.forEach(f => { if (!existingIds.has(f.id)) inv.felts.push(f); });
         }
 
-        let eligibleSoldCount = 0;
-        if (res?.mode === 'reorder') {
-          const rowBySeq = new Map(_fbsParsedRows.map(r => [String(r.feltCode), r]));
-          const metaMap = _getReorderSoldMeta();
-          (res.felts || []).forEach(f => {
-            if (Number(f.units) === 0 && !_hasActiveOrderForFelt(f.id)) {
-              const parsed = rowBySeq.get(String(f.feltCode)) || {};
-              metaMap[f.id] = {
-                clientName: parsed.clientName || parsed.note || '',
-                saleDate: parsed.date || '',
-                price: parsed.price || 0,
-              };
-              eligibleSoldCount++;
-            } else {
-              delete metaMap[f.id];
-            }
-          });
-          _saveReorderSoldMeta(metaMap);
-        }
+        const eligibleSoldCount = (res?.mode === 'reorder' && Array.isArray(res?.felts))
+          ? res.felts.filter(f => f.reorderMeta && f.reorderMeta.eligible === true).length
+          : 0;
 
         closeFeltBulkSyncModal();
         renderFelts();

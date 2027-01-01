@@ -12,6 +12,17 @@ router = APIRouter()
 
 _felts_lot_date_ready = False
 _felts_code_ready = False
+_felts_reorder_meta_ready = False
+
+
+async def ensure_felts_reorder_meta_column(db: AsyncSession) -> None:
+    """Idempotently add reorder_meta JSON column to felts so reorder invoice eligibility syncs across devices."""
+    global _felts_reorder_meta_ready
+    if _felts_reorder_meta_ready:
+        return
+    await db.execute(text("ALTER TABLE felts ADD COLUMN IF NOT EXISTS reorder_meta JSON DEFAULT '{}'::json"))
+    await db.commit()
+    _felts_reorder_meta_ready = True
 
 
 async def ensure_felts_lot_date_column(db: AsyncSession) -> None:
@@ -164,6 +175,7 @@ class FeltUpdate(BaseModel):
     productId: Optional[str] = None
     lotCode: Optional[str] = None
     lotDate: Optional[str] = None
+    reorderMeta: Optional[dict] = None
 
 
 def _serialize_felt(f: Felt) -> dict:
@@ -176,6 +188,7 @@ def _serialize_felt(f: Felt) -> dict:
         "productId": f.product_id,
         "lotCode": f.lot_code,
         "lotDate": f.lot_date or "",
+        "reorderMeta": f.reorder_meta or {},
     }
 
 
@@ -183,6 +196,7 @@ def _serialize_felt(f: Felt) -> dict:
 async def list_felts(db: AsyncSession = Depends(get_db)):
     await ensure_felts_lot_date_column(db)
     await ensure_felts_code_column(db)
+    await ensure_felts_reorder_meta_column(db)
     result = await db.execute(select(Felt).where(Felt.is_deleted == False))
     rows = sorted(result.scalars().all(), key=_felt_sort_key)
     return [_serialize_felt(f) for f in rows]
@@ -192,6 +206,7 @@ async def list_felts(db: AsyncSession = Depends(get_db)):
 async def create_felt(payload: FeltPayload, db: AsyncSession = Depends(get_db)):
     await ensure_felts_lot_date_column(db)
     await ensure_felts_code_column(db)
+    await ensure_felts_reorder_meta_column(db)
     felt_code = (payload.feltCode or "").strip()
     if not felt_code:
         felt_code = str(await _get_max_felt_code_for_lot(db, payload.lotCode) + 1)
@@ -217,6 +232,7 @@ async def create_felts_batch(items: List[FeltPayload], db: AsyncSession = Depend
         return []
     await ensure_felts_lot_date_column(db)
     await ensure_felts_code_column(db)
+    await ensure_felts_reorder_meta_column(db)
     # Build potential IDs (including expanded piece IDs for idempotency)
     potential_ids = []
     for p in items:
@@ -282,6 +298,7 @@ async def create_felts_batch(items: List[FeltPayload], db: AsyncSession = Depend
 async def update_felt(felt_id: str, payload: FeltUpdate, db: AsyncSession = Depends(get_db)):
     await ensure_felts_lot_date_column(db)
     await ensure_felts_code_column(db)
+    await ensure_felts_reorder_meta_column(db)
     result = await db.execute(select(Felt).where(Felt.id == felt_id, Felt.is_deleted == False))
     felt = result.scalar_one_or_none()
     if not felt:
@@ -301,6 +318,8 @@ async def update_felt(felt_id: str, payload: FeltUpdate, db: AsyncSession = Depe
         felt.lot_code = payload.lotCode
     if payload.lotDate is not None:
         felt.lot_date = payload.lotDate.strip()
+    if payload.reorderMeta is not None:
+        felt.reorder_meta = payload.reorderMeta
 
     await db.commit()
     await db.refresh(felt)
@@ -334,6 +353,10 @@ class FeltBulkRow(BaseModel):
     feltCode: str
     code: str
     units: int = 1
+    clientName: Optional[str] = ""
+    saleDate: Optional[str] = ""
+    price: Optional[float] = 0.0
+    note: Optional[str] = ""
 
 
 class FeltBulkSyncPayload(BaseModel):
@@ -349,6 +372,7 @@ class FeltBulkSyncPayload(BaseModel):
 async def bulk_sync_felt_lot(payload: FeltBulkSyncPayload, db: AsyncSession = Depends(get_db)):
     await ensure_felts_lot_date_column(db)
     await ensure_felts_code_column(db)
+    await ensure_felts_reorder_meta_column(db)
 
     lot_code = (payload.lotCode or "").strip()
     if not lot_code:
@@ -401,13 +425,32 @@ async def bulk_sync_felt_lot(payload: FeltBulkSyncPayload, db: AsyncSession = De
         raise HTTPException(status_code=404, detail=f"No existing felts found for lot '{lot_code}'.")
 
     from collections import defaultdict
+    from models import Order as OrderModel
+
+    # Find which felts already have an active (non-reversed) order so we never flag already-billed items
+    existing_ids = {f.id for f in existing}
+    ordered_felt_ids: set = set()
+    try:
+        o_res = await db.execute(select(OrderModel.felt_id, OrderModel.items, OrderModel.status).where(OrderModel.reversed == False))
+        for o_felt_id, o_items, o_status in o_res.all():
+            if o_status == "REVERSED":
+                continue
+            if o_felt_id and o_felt_id in existing_ids:
+                ordered_felt_ids.add(o_felt_id)
+            if isinstance(o_items, list):
+                for it in o_items:
+                    if isinstance(it, dict) and it.get("type") == "Felt" and it.get("itemId") in existing_ids:
+                        ordered_felt_ids.add(it.get("itemId"))
+    except Exception:
+        pass
+
     slots_by_dims: dict = defaultdict(list)
     for idx, r in enumerate(payload.rows, start=1):
         dims_key = _parse_felt_dims_mm(r.code)
         fc = (r.feltCode or "").strip() or str(idx)
         if not dims_key:
             raise HTTPException(status_code=400, detail=f"Row {fc}: could not parse dimensions '{r.code}'.")
-        slots_by_dims[dims_key].append((fc, int(r.units) <= 0, int(fc) if fc.isdigit() else idx))
+        slots_by_dims[dims_key].append((fc, int(r.units) <= 0, int(fc) if fc.isdigit() else idx, r))
 
     existing_by_dims: dict = defaultdict(list)
     unparsed_existing: list = []
@@ -428,8 +471,7 @@ async def bulk_sync_felt_lot(payload: FeltBulkSyncPayload, db: AsyncSession = De
         matches = existing_by_dims.pop(dk, [])
         matches.sort(key=lambda f: (0 if int(f.units) == 0 else 1, f.id))
         for i, slot in enumerate(slots):
-            fc = slot[0]
-            slot_is_sold = slot[1]
+            fc, slot_is_sold, _, slot_row = slot
             if i < len(matches):
                 f = matches[i]
                 f.felt_code = fc
@@ -437,6 +479,16 @@ async def bulk_sync_felt_lot(payload: FeltBulkSyncPayload, db: AsyncSession = De
                     f.units = 0
                 if lot_date_val:
                     f.lot_date = lot_date_val
+                # Persist reorder invoice eligibility in DB so it works across all devices/logins
+                if (slot_is_sold or int(f.units) == 0) and f.id not in ordered_felt_ids:
+                    f.reorder_meta = {
+                        "eligible": True,
+                        "clientName": (slot_row.clientName or slot_row.note or "").strip(),
+                        "saleDate": (slot_row.saleDate or "").strip(),
+                        "price": float(slot_row.price or 0.0),
+                    }
+                else:
+                    f.reorder_meta = {}
                 updated += 1
             else:
                 unmatched.append({"feltCode": fc, "dims": f"{dk[0]}x{dk[1]}x{dk[2]}mm", "reason": "No matching existing piece"})

@@ -51,6 +51,7 @@ class Felt(Base):
     product_id = Column(String(30), nullable=True)
     lot_code = Column(String(80), nullable=True)
     lot_date = Column(String(40), nullable=True, default="")
+    reorder_meta = Column(JSON, nullable=True, default=dict)
     is_deleted = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
