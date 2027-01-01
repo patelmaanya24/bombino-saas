@@ -441,26 +441,12 @@ class TestNewEndpointsAndValidation(unittest.TestCase):
             self.assertEqual(by_id["f-sold"], "18")
             self.assertEqual(by_id["f-stock"], "20")
 
-            # Create mode with createOrdersForSold=True logs fulfilled Order + Bill matched to saved client
-            from models import Client as ClientModel
+            # Create mode only creates felt rows (does NOT create orders/bills)
             empty_res = MagicMock()
             empty_res.scalars.return_value.all.return_value = []
-            clients_res = MagicMock()
-            clients_res.scalars.return_value.all.return_value = [
-                ClientModel(
-                    id="c-fab",
-                    client_type="general",
-                    name="Fabrico",
-                    address="Surat",
-                    state="Gujarat",
-                    gstin="24AAAAA0000A1Z5",
-                    phone="9825011111",
-                    product_rates=[],
-                )
-            ]
             create_db = AsyncMock()
             create_db.add = MagicMock()
-            create_db.execute = AsyncMock(side_effect=[empty_res, clients_res])
+            create_db.execute = AsyncMock(return_value=empty_res)
             main.app.dependency_overrides[database.get_db] = lambda: create_db
 
             resp_c = client.post(
@@ -471,24 +457,18 @@ class TestNewEndpointsAndValidation(unittest.TestCase):
                     "company": "TKB Impex",
                     "productId": "P16",
                     "mode": "create",
-                    "createOrdersForSold": True,
                     "rows": [
                         {"feltCode": "1", "code": "4260 (14') × 1930 (76\") × 10mm", "units": 1},
-                        {"feltCode": "8", "code": "4860 (16') × 1930 (76\") × 8mm", "units": 0, "clientName": "Fabrico (notes)", "saleDate": "05/10/26", "price": 18500},
+                        {"feltCode": "8", "code": "4860 (16') × 1930 (76\") × 8mm", "units": 0},
                     ],
                 },
             )
             self.assertEqual(resp_c.status_code, 200)
             cbody = resp_c.json()
+            self.assertEqual(cbody["mode"], "create")
             self.assertEqual(cbody["created"], 2)
-            self.assertEqual(cbody["ordersCreated"], 1)
-            self.assertEqual(cbody["billsCreated"], 1)
-            self.assertEqual(cbody["orders"][0]["customer"], "Fabrico")
-            self.assertEqual(cbody["orders"][0]["gstin"], "24AAAAA0000A1Z5")
-            self.assertEqual(cbody["orders"][0]["totalPrice"], 18500.0)
-            self.assertEqual(cbody["orders"][0]["docFields"]["i_invoiceDate"], "05-10-26")
-            self.assertEqual(cbody["bills"][0]["customer"], "Fabrico")
-            self.assertEqual(cbody["bills"][0]["totalPrice"], 18500.0)
+            self.assertNotIn("orders", cbody)
+            self.assertNotIn("bills", cbody)
         finally:
             felts_router._felts_lot_date_ready = orig_ld
             felts_router._felts_code_ready = orig_fc

@@ -4701,9 +4701,11 @@
 
     // ── BULK IMPORT / REORDER FELT LOT FROM TABLE ──
     let _fbsParsedRows = [];
+    let _fbsReorderSoldEntries = [];
 
     function openFeltBulkSyncModal(presetLot) {
       _fbsParsedRows = [];
+      _fbsReorderSoldEntries = [];
       document.getElementById('fbsLotCode').value = presetLot || '';
       document.getElementById('fbsLotDate').value = '';
       document.getElementById('fbsCompany').value = 'TKB Impex';
@@ -4713,15 +4715,19 @@
       document.getElementById('fbsInput').value = '';
       document.getElementById('fbsPreviewWrap').style.display = 'none';
       document.getElementById('fbsPreviewBody').innerHTML = '';
+      const soldPanel = document.getElementById('fbsReorderSoldPanel');
+      if (soldPanel) soldPanel.style.display = 'none';
       document.getElementById('fbsSummary').innerHTML = '';
       document.getElementById('fbsErr').style.display = 'none';
       document.getElementById('fbsApplyBtn').disabled = true;
+      document.getElementById('fbsApplyBtn').style.display = '';
       document.getElementById('feltBulkSyncModal').classList.add('open');
     }
 
     function closeFeltBulkSyncModal() {
       document.getElementById('feltBulkSyncModal').classList.remove('open');
       _fbsParsedRows = [];
+      _fbsReorderSoldEntries = [];
     }
 
     function _parseFeltDimsKey(str) {
@@ -4865,45 +4871,126 @@
         ${mismatchCount ? `<span style="color:#b45309;font-weight:700;">&#9888; ${mismatchCount} unmatched</span>` : ''}
       `;
 
-      const createOrders = !!document.getElementById('fbsCreateOrders')?.checked && effectiveMode === 'create';
-      const savedClientsList = Array.isArray(inv.clients) ? inv.clients : [];
-      const _matchClientPreview = (raw) => {
-        const clean = String(raw || '').trim();
-        if (!clean || clean === '—' || clean === '-') return null;
-        const low = clean.toLowerCase();
-        const exact = savedClientsList.find(c => (c.name || '').trim().toLowerCase() === low);
-        if (exact) return exact;
-        const base = clean.split('(')[0].trim().toLowerCase();
-        return base ? (savedClientsList.find(c => (c.name || '').trim().toLowerCase() === base) || null) : null;
-      };
-
       document.getElementById('fbsPreviewBody').innerHTML = rows.map(r => {
         const pill = r.isSold
           ? '<span class="pi-pill sold-out">Sold</span>'
           : '<span class="pi-pill in-stock">In Stock</span>';
-        let matchCell;
-        if (effectiveMode === 'reorder') {
-          matchCell = _escHtml(matchNoteBySeq[r.seq] || '—');
-        } else if (r.isSold && createOrders && r.clientName && r.clientName !== '—' && r.clientName !== '-') {
-          const mc = _matchClientPreview(r.clientName);
-          const priceTag = r.price > 0 ? ` · ₹${r.price.toFixed(0)}` : ' · ₹0';
-          matchCell = mc
-            ? `<span style="color:#15803d;font-weight:700;">✓ ${_escHtml(mc.name)}</span>${_escHtml(priceTag)}`
-            : `Order: ${_escHtml(r.clientName.split('(')[0].trim())}${_escHtml(priceTag)}`;
-        } else {
-          matchCell = 'New 1 pc';
-        }
+        const matchCell = effectiveMode === 'reorder'
+          ? (matchNoteBySeq[r.seq] || '—')
+          : 'New 1 pc';
         return `<tr style="border-top:1px solid var(--g200);">
           <td style="padding:4px 8px;font-family:'Courier Prime',monospace;font-weight:700;">${_escHtml(lotCode)}-${_escHtml(r.feltCode)}</td>
           <td style="padding:4px 8px;">${_escHtml(r.code)}</td>
           <td style="padding:4px 8px;">${pill}</td>
-          <td style="padding:4px 8px;font-size:11px;color:var(--g600);">${matchCell}</td>
+          <td style="padding:4px 8px;font-size:11px;color:var(--g600);">${_escHtml(matchCell)}</td>
         </tr>`;
       }).join('');
 
+      const soldPanel = document.getElementById('fbsReorderSoldPanel');
+      if (soldPanel) soldPanel.style.display = 'none';
       document.getElementById('fbsPreviewWrap').style.display = 'block';
       _fbsParsedRows = rows;
       document.getElementById('fbsApplyBtn').disabled = false;
+      document.getElementById('fbsApplyBtn').style.display = '';
+    }
+
+    function _hasActiveOrderForFelt(feltId) {
+      return inv.orders.some(o => {
+        if (o.status === 'REVERSED') return false;
+        if (o.feltId === feltId) return true;
+        return Array.isArray(o.items) && o.items.some(it => it.type === 'Felt' && it.itemId === feltId);
+      });
+    }
+
+    function _renderReorderSoldPanel() {
+      const panel = document.getElementById('fbsReorderSoldPanel');
+      const body = document.getElementById('fbsReorderSoldBody');
+      if (!panel || !body) return;
+      if (!_fbsReorderSoldEntries.length) {
+        panel.style.display = 'none';
+        return;
+      }
+      panel.style.display = 'block';
+      body.innerHTML = _fbsReorderSoldEntries.map((entry, idx) => {
+        const meta = [entry.clientName, entry.saleDate, entry.price > 0 ? '₹' + entry.price : ''].filter(Boolean).join(' · ') || 'No client/date in table';
+        const alreadyBilled = entry.billed || _hasActiveOrderForFelt(entry.feltId);
+        const actionHtml = alreadyBilled
+          ? '<span class="pi-pill in-stock">Billed &#10003;</span>'
+          : `<button type="button" class="btn btn-black" style="padding:4px 10px;font-size:11px;" onclick="openReorderInvoiceForItem(${idx})">&#128196; Create Invoice</button>`;
+        return `<tr style="border-top:1px solid var(--g200);">
+          <td style="padding:5px 8px;font-family:'Courier Prime',monospace;font-weight:700;">${_escHtml(entry.lotCode)}-${_escHtml(entry.feltCode)}</td>
+          <td style="padding:5px 8px;">${_escHtml(entry.code)}</td>
+          <td style="padding:5px 8px;font-size:11.5px;color:var(--g700);">${_escHtml(meta)}</td>
+          <td style="padding:5px 8px;text-align:right;white-space:nowrap;">${actionHtml}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function openReorderInvoiceForItem(idx) {
+      const entry = _fbsReorderSoldEntries[idx];
+      if (!entry) return;
+      const felt = inv.felts.find(f => f.id === entry.feltId);
+      if (!felt) return alert('Felt record not found.');
+
+      // Temporarily hide bulk modal so orderModal & previewModal stack cleanly on top
+      document.getElementById('feltBulkSyncModal').classList.remove('open');
+
+      // Open Place Order modal in normal way, then hydrate specifically for this reordered sold-out piece
+      openOrderModal(null, 'Felt');
+      window._reorderInvoiceCtx = {
+        feltId: felt.id,
+        bulkIdx: idx,
+        saleDate: entry.saleDate || '',
+        fromBulkModal: true,
+      };
+
+      const defaultCo = felt.company === 'TKB Impex' ? 'TKB Impex' : 'Bombino';
+      document.getElementById('oBillCompBombino').checked = defaultCo !== 'TKB Impex';
+      document.getElementById('oBillCompTKB').checked = defaultCo === 'TKB Impex';
+      document.getElementById('oBillCompNote').style.display = 'none';
+
+      // Match saved client if possible, else prefill new client name
+      const rawClient = (entry.clientName || '').trim();
+      const clientsList = Array.isArray(inv.clients) ? inv.clients : [];
+      let matchedClient = null;
+      if (rawClient && rawClient !== '—' && rawClient !== '-') {
+        const low = rawClient.toLowerCase();
+        matchedClient = clientsList.find(c => (c.name || '').trim().toLowerCase() === low) || null;
+        if (!matchedClient) {
+          const base = rawClient.split('(')[0].trim().toLowerCase();
+          if (base) matchedClient = clientsList.find(c => (c.name || '').trim().toLowerCase() === base) || null;
+        }
+      }
+      if (matchedClient) {
+        document.getElementById('oClientExisting').checked = true;
+        document.getElementById('oClientNew').checked = false;
+        onClientTypeChange();
+        const cSel = document.getElementById('oClientSel');
+        if (cSel) { cSel.value = matchedClient.id; onClientSelect(); }
+      } else {
+        document.getElementById('oClientExisting').checked = false;
+        document.getElementById('oClientNew').checked = true;
+        onClientTypeChange();
+        if (rawClient && rawClient !== '—' && rawClient !== '-') {
+          document.getElementById('oCust').value = rawClient.split('(')[0].trim() || rawClient;
+        }
+      }
+
+      // Stage this sold-out felt piece with skipInventoryDeduction=true (does not subtract units)
+      const pName = felt.productId ? getProductLabel(felt.productId) : '';
+      pendingOrderItems = [{
+        type: 'Felt',
+        itemId: felt.id,
+        code: felt.code,
+        units: 1,
+        totalPrice: Number(entry.price) || 0,
+        company: felt.company,
+        prodId: felt.productId || 'P16',
+        skipInventoryDeduction: true,
+        ...(pName ? { description: `${pName} (${felt.code})` } : {}),
+      }];
+      document.getElementById('oGenBill').checked = true;
+      renderPendingItems();
     }
 
     async function applyFeltBulkSync() {
@@ -4928,45 +5015,53 @@
           company,
           productId,
           mode,
-          createOrdersForSold: !!document.getElementById('fbsCreateOrders')?.checked,
-          rows: _fbsParsedRows.map(r => ({
-            feltCode: r.feltCode,
-            code: r.code,
-            units: r.units,
-            clientName: r.clientName || '',
-            saleDate: r.date || '',
-            price: r.price || 0,
-            note: r.note || '',
-          })),
+          rows: _fbsParsedRows.map(r => ({ feltCode: r.feltCode, code: r.code, units: r.units })),
         });
-        // Merge updated/created felts, orders, and bills into local state immediately
+        // Merge updated/created felts into local state immediately
         if (Array.isArray(res?.felts)) {
           const byId = new Map(res.felts.map(f => [f.id, f]));
           inv.felts = inv.felts.map(f => byId.get(f.id) || f);
           const existingIds = new Set(inv.felts.map(f => f.id));
           res.felts.forEach(f => { if (!existingIds.has(f.id)) inv.felts.push(f); });
         }
-        if (Array.isArray(res?.orders) && res.orders.length) {
-          const oIds = new Set(inv.orders.map(o => o.id));
-          res.orders.forEach(o => { if (!oIds.has(o.id)) inv.orders.push(o); });
-        }
-        if (Array.isArray(res?.bills) && res.bills.length) {
-          const bIds = new Set(inv.bills.map(b => b.id));
-          res.bills.forEach(b => { if (!bIds.has(b.id)) inv.bills.push(b); });
-        }
-        closeFeltBulkSyncModal();
         renderFelts();
         renderPurchaseInventory();
-        renderOrders();
-        renderBills();
         renderAll();
         const extra = (res?.unmatched && res.unmatched.length)
           ? ` (${res.unmatched.length} unmatched — check dimensions)`
           : '';
-        const ordMsg = (res?.ordersCreated || res?.billsCreated)
-          ? ` · Created ${res.ordersCreated || 0} order(s) & ${res.billsCreated || 0} bill(s).`
-          : '';
-        alert(`Lot ${lotCode} ${res?.mode === 'create' ? 'created' : 'reordered'}: ${res?.mode === 'create' ? res.created : res.updated} piece(s) updated.${ordMsg}${extra}`);
+
+        if (res?.mode === 'reorder') {
+          const rowBySeq = new Map(_fbsParsedRows.map(r => [String(r.feltCode), r]));
+          _fbsReorderSoldEntries = (res.felts || [])
+            .filter(f => Number(f.units) === 0)
+            .map(f => {
+              const parsed = rowBySeq.get(String(f.feltCode)) || {};
+              return {
+                feltId: f.id,
+                lotCode,
+                feltCode: f.feltCode || '',
+                code: f.code,
+                clientName: parsed.clientName || parsed.note || '',
+                saleDate: parsed.date || '',
+                price: parsed.price || 0,
+                billed: _hasActiveOrderForFelt(f.id),
+              };
+            });
+          if (_fbsReorderSoldEntries.length) {
+            document.getElementById('fbsPreviewWrap').style.display = 'none';
+            btn.style.display = 'none';
+            document.getElementById('fbsSummary').innerHTML = `
+              <span class="pi-pill in-stock">Reordered ${res.updated} piece(s)</span>
+              <span>Select any sold-out item below to create an invoice (Reorder only)${_escHtml(extra)}</span>
+            `;
+            _renderReorderSoldPanel();
+            return;
+          }
+        }
+
+        closeFeltBulkSyncModal();
+        alert(`Lot ${lotCode} ${res?.mode === 'create' ? 'created' : 'reordered'}: ${res?.mode === 'create' ? res.created : res.updated} piece(s) updated.${extra}`);
       } catch (err) {
         showErr(err.message || 'Failed to sync felt lot.');
       } finally {
@@ -5462,12 +5557,14 @@
         } else {
           const felt = inv.felts.find(f => f.id === item.itemId);
           if (!felt) { alert('Felt not found: ' + item.code); return null; }
-          const currentUnits = feltUpdates.has(felt) ? feltUpdates.get(felt).units : felt.units;
-          if (item.units > currentUnits) {
-            alert(`Not enough units for ${item.code}. Need ${item.units}, have ${currentUnits}.`);
-            return null;
+          if (!item.skipInventoryDeduction) {
+            const currentUnits = feltUpdates.has(felt) ? feltUpdates.get(felt).units : felt.units;
+            if (item.units > currentUnits) {
+              alert(`Not enough units for ${item.code}. Need ${item.units}, have ${currentUnits}.`);
+              return null;
+            }
+            feltUpdates.set(felt, { units: currentUnits - item.units });
           }
-          feltUpdates.set(felt, { units: currentUnits - item.units });
         }
       }
 
@@ -6566,7 +6663,18 @@
       }
     }
 
-    function closeOrder() { _hideVizTooltip(); document.getElementById('orderModal').classList.remove('open'); oPreviewCut = null; pendingOrderItems = []; }
+    function closeOrder(keepBulkReturn) {
+      _hideVizTooltip();
+      document.getElementById('orderModal').classList.remove('open');
+      oPreviewCut = null;
+      pendingOrderItems = [];
+      const shouldReturn = !keepBulkReturn && window._reorderInvoiceCtx?.fromBulkModal && _fbsReorderSoldEntries.length;
+      window._reorderInvoiceCtx = null;
+      if (shouldReturn) {
+        _renderReorderSoldPanel();
+        document.getElementById('feltBulkSyncModal').classList.add('open');
+      }
+    }
     document.getElementById('orderModal').addEventListener('click', e => { if (e.target === document.getElementById('orderModal')) closeOrder(); });
 
     function onOrderItemChange() {
@@ -6688,8 +6796,10 @@
         recordClientProductRate(it.type, { name: customer, address, state, gstin }, pId, rVal, it.type === 'Roll' ? 'sqm' : 'pc');
       });
 
+      const reorderCtx = window._reorderInvoiceCtx || null;
       const firstItem = pendingOrderItems[0] || {};
       const allCodes = pendingOrderItems.map(it => it.code).filter(Boolean).join(', ');
+      const docDateVal = (reorderCtx && reorderCtx.saleDate) ? _formatDocDate(reorderCtx.saleDate) : '';
       const orderData = {
         id: 'ORD-' + Date.now().toString().slice(-6),
         customer, address, state, gstin, phone,
@@ -6699,7 +6809,7 @@
         company: billingCompany,
         billingCompany,
         status: 'PENDING',
-        date,
+        date: docDateVal || date,
         totalPrice,
         rollId: firstItem.type === 'Roll' ? firstItem.itemId : null,
         feltId: firstItem.type === 'Felt' ? firstItem.itemId : null,
@@ -6709,15 +6819,17 @@
         corner: firstItem.corner ?? null,
         units: firstItem.units ?? null,
         ratePerSqm: firstItem.ratePerSqm ?? null,
-        items: pendingOrderItems.map(it => ({ ...it }))
+        items: pendingOrderItems.map(it => ({ ...it })),
+        ...(docDateVal ? { docFields: { i_invoiceDate: docDateVal } } : {}),
+        ...(reorderCtx ? { _reorderBulkIdx: reorderCtx.bulkIdx } : {}),
       };
 
       const genBill = document.getElementById('oGenBill').checked;
       const genChallan = document.getElementById('oGenChallan').checked;
 
       if (genBill) {
-        closeOrder();
-        generateBillPDF(orderData, billingCompany, { pending: true, _wantsChallan: genChallan });
+        closeOrder(true);
+        generateBillPDF(orderData, billingCompany, { pending: true, _wantsChallan: genChallan, _fromReorderBulkModal: !!(reorderCtx && reorderCtx.fromBulkModal) });
       } else {
         inv.orders.push(orderData);
         _markActiveRequestProcessed();
@@ -9090,6 +9202,10 @@
 
     function closePreviewModal() {
       document.getElementById('previewModal').classList.remove('open');
+      if (window._billPendingMeta?._fromReorderBulkModal && _fbsReorderSoldEntries.length) {
+        _renderReorderSoldPanel();
+        document.getElementById('feltBulkSyncModal').classList.add('open');
+      }
     }
 
     function toggleConsigneeEdit() {
@@ -9523,6 +9639,10 @@
             feltUpdates.forEach((upd, f) => { f.units = upd.units; });
             inv.orders.push(order);
             inv.bills.push(newBill);
+            if (order._reorderBulkIdx !== undefined && _fbsReorderSoldEntries[order._reorderBulkIdx]) {
+              _fbsReorderSoldEntries[order._reorderBulkIdx].billed = true;
+              _renderReorderSoldPanel();
+            }
             renderAll();
             renderBills();
             _markActiveRequestProcessed();
@@ -9536,6 +9656,7 @@
               delete orderPayload._billBase64;
               delete orderPayload._challanBase64;
               delete orderPayload._inventoryApplied;
+              delete orderPayload._reorderBulkIdx;
               const savedOrder = await api.createOrder(orderPayload);
               if (savedOrder) Object.assign(order, savedOrder);
               await Promise.all([
@@ -10248,13 +10369,8 @@
 
         <div class="fgrp">
           <label class="flbl" for="fbsInput">Paste Felt Table *</label>
-          <textarea class="finp" id="fbsInput" rows="7" placeholder="| Code | Dimensions | Status | Client / Note | Date | Price (Optional) |&#10;| 260711-8 | 4860 (16') × 1930 (76&quot;) × 8mm | Sold | Fabrico | 05/10/26 | 18500 |" style="font-family:'Courier Prime',monospace;font-size:11.5px;resize:vertical;"></textarea>
+          <textarea class="finp" id="fbsInput" rows="7" placeholder="| Code | Dimensions | Status | Client / Note | Date |&#10;| 260731-1 | 4860 (16') × 1930 (76&quot;) × 10mm | In Stock | — | — |" style="font-family:'Courier Prime',monospace;font-size:11.5px;resize:vertical;"></textarea>
         </div>
-
-        <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--g700);cursor:pointer;">
-          <input type="checkbox" id="fbsCreateOrders" checked>
-          <span>Create <strong>Fulfilled Orders &amp; Bills</strong> for Sold pieces when creating a new lot <em>(auto-matches saved clients; optional 6th column = Price)</em></span>
-        </label>
 
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
           <div id="fbsSummary" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;"></div>
@@ -10272,6 +10388,20 @@
               </tr>
             </thead>
             <tbody id="fbsPreviewBody"></tbody>
+          </table>
+        </div>
+
+        <div id="fbsReorderSoldPanel" class="tbl-scroll" style="display:none;max-height:240px;overflow-y:auto;border:1px solid var(--g200);border-radius:6px;" tabindex="0" role="region" aria-label="Reorder sold items invoice list">
+          <table style="width:100%;font-size:12px;border-collapse:collapse;">
+            <thead style="position:sticky;top:0;background:var(--g100);">
+              <tr>
+                <th style="padding:5px 8px;text-align:left;">Code</th>
+                <th style="padding:5px 8px;text-align:left;">Dimensions</th>
+                <th style="padding:5px 8px;text-align:left;">Client / Date</th>
+                <th style="padding:5px 8px;text-align:right;">Invoice</th>
+              </tr>
+            </thead>
+            <tbody id="fbsReorderSoldBody"></tbody>
           </table>
         </div>
         <div class="err-box" id="fbsErr"></div>
