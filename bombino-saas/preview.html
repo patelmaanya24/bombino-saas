@@ -4262,6 +4262,10 @@
           : (f.lotDate ? `<span style="font-size:10px;color:var(--g500);">${_escHtml(_formatDocDate(f.lotDate))}</span>` : '&mdash;');
         const pieceLabel = p._total > 1 ? `1 pc <span style="color:var(--g500);font-size:10px;">(#${p._pieceNum}/${p._total})</span>` : '1 pc';
         const codeCell = p._displayCode ? _escHtml(p._displayCode) : (f.feltCode ? _escHtml(f.feltCode) : '&mdash;');
+        const showReorderInvBtn = isOut && typeof _isReorderInvoiceEligible === 'function' && _isReorderInvoiceEligible(f.id);
+        const invBtnHtml = showReorderInvBtn
+          ? `<button type="button" class="btn btn-black" style="padding:3px 8px;font-size:10.5px;white-space:nowrap;" onclick="openReorderInvoiceForFelt('${_escHtml(f.id)}')" title="Create invoice for this reordered sold item">&#128196; Create Invoice</button>`
+          : '';
         return `<tr>
           <td>${pill}</td>
           <td style="font-weight:600;font-family:'Courier Prime',monospace">${codeCell}</td>
@@ -4270,7 +4274,7 @@
           <td>${_escHtml(f.company)}</td>
           <td style="font-size:12px;color:var(--g700);max-width:160px">${prodName}</td>
           <td class="dim-mono" style="text-align:center;font-size:11.5px;">${pieceLabel}</td>
-          <td style="text-align:center;"><button type="button" class="btn-eye" onclick="openEditFeltLotModal('${_escHtml(f.lotCode || '')}','${_escHtml(f.id)}')" title="Edit Felt Lot">&#9998;</button></td>
+          <td style="text-align:center;"><div style="display:flex;gap:6px;align-items:center;justify-content:center;">${invBtnHtml}<button type="button" class="btn-eye" onclick="openEditFeltLotModal('${_escHtml(f.lotCode || '')}','${_escHtml(f.id)}')" title="Edit Felt Lot">&#9998;</button></div></td>
         </tr>`;
       };
 
@@ -4701,11 +4705,37 @@
 
     // ── BULK IMPORT / REORDER FELT LOT FROM TABLE ──
     let _fbsParsedRows = [];
-    let _fbsReorderSoldEntries = [];
+
+    function _getReorderSoldMeta() {
+      try {
+        return JSON.parse(localStorage.getItem('bombino_reorder_sold_meta') || '{}') || {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function _saveReorderSoldMeta(map) {
+      try { localStorage.setItem('bombino_reorder_sold_meta', JSON.stringify(map || {})); } catch (_) {}
+    }
+
+    function _clearReorderSoldFelt(feltId) {
+      const map = _getReorderSoldMeta();
+      if (map && Object.prototype.hasOwnProperty.call(map, feltId)) {
+        delete map[feltId];
+        _saveReorderSoldMeta(map);
+      }
+    }
+
+    function _isReorderInvoiceEligible(feltId) {
+      if (!feltId) return false;
+      const map = _getReorderSoldMeta();
+      if (!Object.prototype.hasOwnProperty.call(map, feltId)) return false;
+      if (_hasActiveOrderForFelt(feltId)) return false;
+      return true;
+    }
 
     function openFeltBulkSyncModal(presetLot) {
       _fbsParsedRows = [];
-      _fbsReorderSoldEntries = [];
       document.getElementById('fbsLotCode').value = presetLot || '';
       document.getElementById('fbsLotDate').value = '';
       document.getElementById('fbsCompany').value = 'TKB Impex';
@@ -4715,19 +4745,15 @@
       document.getElementById('fbsInput').value = '';
       document.getElementById('fbsPreviewWrap').style.display = 'none';
       document.getElementById('fbsPreviewBody').innerHTML = '';
-      const soldPanel = document.getElementById('fbsReorderSoldPanel');
-      if (soldPanel) soldPanel.style.display = 'none';
       document.getElementById('fbsSummary').innerHTML = '';
       document.getElementById('fbsErr').style.display = 'none';
       document.getElementById('fbsApplyBtn').disabled = true;
-      document.getElementById('fbsApplyBtn').style.display = '';
       document.getElementById('feltBulkSyncModal').classList.add('open');
     }
 
     function closeFeltBulkSyncModal() {
       document.getElementById('feltBulkSyncModal').classList.remove('open');
       _fbsParsedRows = [];
-      _fbsReorderSoldEntries = [];
     }
 
     function _parseFeltDimsKey(str) {
@@ -4886,12 +4912,9 @@
         </tr>`;
       }).join('');
 
-      const soldPanel = document.getElementById('fbsReorderSoldPanel');
-      if (soldPanel) soldPanel.style.display = 'none';
       document.getElementById('fbsPreviewWrap').style.display = 'block';
       _fbsParsedRows = rows;
       document.getElementById('fbsApplyBtn').disabled = false;
-      document.getElementById('fbsApplyBtn').style.display = '';
     }
 
     function _hasActiveOrderForFelt(feltId) {
@@ -4902,46 +4925,16 @@
       });
     }
 
-    function _renderReorderSoldPanel() {
-      const panel = document.getElementById('fbsReorderSoldPanel');
-      const body = document.getElementById('fbsReorderSoldBody');
-      if (!panel || !body) return;
-      if (!_fbsReorderSoldEntries.length) {
-        panel.style.display = 'none';
-        return;
-      }
-      panel.style.display = 'block';
-      body.innerHTML = _fbsReorderSoldEntries.map((entry, idx) => {
-        const meta = [entry.clientName, entry.saleDate, entry.price > 0 ? '₹' + entry.price : ''].filter(Boolean).join(' · ') || 'No client/date in table';
-        const alreadyBilled = entry.billed || _hasActiveOrderForFelt(entry.feltId);
-        const actionHtml = alreadyBilled
-          ? '<span class="pi-pill in-stock">Billed &#10003;</span>'
-          : `<button type="button" class="btn btn-black" style="padding:4px 10px;font-size:11px;" onclick="openReorderInvoiceForItem(${idx})">&#128196; Create Invoice</button>`;
-        return `<tr style="border-top:1px solid var(--g200);">
-          <td style="padding:5px 8px;font-family:'Courier Prime',monospace;font-weight:700;">${_escHtml(entry.lotCode)}-${_escHtml(entry.feltCode)}</td>
-          <td style="padding:5px 8px;">${_escHtml(entry.code)}</td>
-          <td style="padding:5px 8px;font-size:11.5px;color:var(--g700);">${_escHtml(meta)}</td>
-          <td style="padding:5px 8px;text-align:right;white-space:nowrap;">${actionHtml}</td>
-        </tr>`;
-      }).join('');
-    }
-
-    function openReorderInvoiceForItem(idx) {
-      const entry = _fbsReorderSoldEntries[idx];
-      if (!entry) return;
-      const felt = inv.felts.find(f => f.id === entry.feltId);
+    function openReorderInvoiceForFelt(feltId) {
+      const felt = inv.felts.find(f => f.id === feltId);
       if (!felt) return alert('Felt record not found.');
-
-      // Temporarily hide bulk modal so orderModal & previewModal stack cleanly on top
-      document.getElementById('feltBulkSyncModal').classList.remove('open');
+      const entry = (_getReorderSoldMeta())[feltId] || {};
 
       // Open Place Order modal in normal way, then hydrate specifically for this reordered sold-out piece
       openOrderModal(null, 'Felt');
       window._reorderInvoiceCtx = {
         feltId: felt.id,
-        bulkIdx: idx,
         saleDate: entry.saleDate || '',
-        fromBulkModal: true,
       };
 
       const defaultCo = felt.company === 'TKB Impex' ? 'TKB Impex' : 'Bombino';
@@ -5024,44 +5017,38 @@
           const existingIds = new Set(inv.felts.map(f => f.id));
           res.felts.forEach(f => { if (!existingIds.has(f.id)) inv.felts.push(f); });
         }
+
+        let eligibleSoldCount = 0;
+        if (res?.mode === 'reorder') {
+          const rowBySeq = new Map(_fbsParsedRows.map(r => [String(r.feltCode), r]));
+          const metaMap = _getReorderSoldMeta();
+          (res.felts || []).forEach(f => {
+            if (Number(f.units) === 0 && !_hasActiveOrderForFelt(f.id)) {
+              const parsed = rowBySeq.get(String(f.feltCode)) || {};
+              metaMap[f.id] = {
+                clientName: parsed.clientName || parsed.note || '',
+                saleDate: parsed.date || '',
+                price: parsed.price || 0,
+              };
+              eligibleSoldCount++;
+            } else {
+              delete metaMap[f.id];
+            }
+          });
+          _saveReorderSoldMeta(metaMap);
+        }
+
+        closeFeltBulkSyncModal();
         renderFelts();
         renderPurchaseInventory();
         renderAll();
         const extra = (res?.unmatched && res.unmatched.length)
           ? ` (${res.unmatched.length} unmatched — check dimensions)`
           : '';
-
-        if (res?.mode === 'reorder') {
-          const rowBySeq = new Map(_fbsParsedRows.map(r => [String(r.feltCode), r]));
-          _fbsReorderSoldEntries = (res.felts || [])
-            .filter(f => Number(f.units) === 0)
-            .map(f => {
-              const parsed = rowBySeq.get(String(f.feltCode)) || {};
-              return {
-                feltId: f.id,
-                lotCode,
-                feltCode: f.feltCode || '',
-                code: f.code,
-                clientName: parsed.clientName || parsed.note || '',
-                saleDate: parsed.date || '',
-                price: parsed.price || 0,
-                billed: _hasActiveOrderForFelt(f.id),
-              };
-            });
-          if (_fbsReorderSoldEntries.length) {
-            document.getElementById('fbsPreviewWrap').style.display = 'none';
-            btn.style.display = 'none';
-            document.getElementById('fbsSummary').innerHTML = `
-              <span class="pi-pill in-stock">Reordered ${res.updated} piece(s)</span>
-              <span>Select any sold-out item below to create an invoice (Reorder only)${_escHtml(extra)}</span>
-            `;
-            _renderReorderSoldPanel();
-            return;
-          }
-        }
-
-        closeFeltBulkSyncModal();
-        alert(`Lot ${lotCode} ${res?.mode === 'create' ? 'created' : 'reordered'}: ${res?.mode === 'create' ? res.created : res.updated} piece(s) updated.${extra}`);
+        const invHint = (res?.mode === 'reorder' && eligibleSoldCount > 0)
+          ? ` ${eligibleSoldCount} unbilled sold item(s) now show "Create Invoice" in Purchase Inventory.`
+          : '';
+        alert(`Lot ${lotCode} ${res?.mode === 'create' ? 'created' : 'reordered'}: ${res?.mode === 'create' ? res.created : res.updated} piece(s) updated.${invHint}${extra}`);
       } catch (err) {
         showErr(err.message || 'Failed to sync felt lot.');
       } finally {
@@ -6663,17 +6650,12 @@
       }
     }
 
-    function closeOrder(keepBulkReturn) {
+    function closeOrder() {
       _hideVizTooltip();
       document.getElementById('orderModal').classList.remove('open');
       oPreviewCut = null;
       pendingOrderItems = [];
-      const shouldReturn = !keepBulkReturn && window._reorderInvoiceCtx?.fromBulkModal && _fbsReorderSoldEntries.length;
       window._reorderInvoiceCtx = null;
-      if (shouldReturn) {
-        _renderReorderSoldPanel();
-        document.getElementById('feltBulkSyncModal').classList.add('open');
-      }
     }
     document.getElementById('orderModal').addEventListener('click', e => { if (e.target === document.getElementById('orderModal')) closeOrder(); });
 
@@ -6821,20 +6803,23 @@
         ratePerSqm: firstItem.ratePerSqm ?? null,
         items: pendingOrderItems.map(it => ({ ...it })),
         ...(docDateVal ? { docFields: { i_invoiceDate: docDateVal } } : {}),
-        ...(reorderCtx ? { _reorderBulkIdx: reorderCtx.bulkIdx } : {}),
+        ...(reorderCtx ? { _reorderFeltId: reorderCtx.feltId } : {}),
       };
 
       const genBill = document.getElementById('oGenBill').checked;
       const genChallan = document.getElementById('oGenChallan').checked;
 
       if (genBill) {
-        closeOrder(true);
-        generateBillPDF(orderData, billingCompany, { pending: true, _wantsChallan: genChallan, _fromReorderBulkModal: !!(reorderCtx && reorderCtx.fromBulkModal) });
+        closeOrder();
+        generateBillPDF(orderData, billingCompany, { pending: true, _wantsChallan: genChallan });
       } else {
+        const rfid = orderData._reorderFeltId;
+        delete orderData._reorderFeltId;
+        if (rfid) _clearReorderSoldFelt(rfid);
         inv.orders.push(orderData);
         _markActiveRequestProcessed();
         closeOrder();
-        renderOrders(); showTab('orders');
+        renderOrders(); renderPurchaseInventory(); showTab('orders');
         try {
           const created = await api.createOrder(orderData);
           if (created) Object.assign(orderData, created);
@@ -9202,10 +9187,6 @@
 
     function closePreviewModal() {
       document.getElementById('previewModal').classList.remove('open');
-      if (window._billPendingMeta?._fromReorderBulkModal && _fbsReorderSoldEntries.length) {
-        _renderReorderSoldPanel();
-        document.getElementById('feltBulkSyncModal').classList.add('open');
-      }
     }
 
     function toggleConsigneeEdit() {
@@ -9639,11 +9620,11 @@
             feltUpdates.forEach((upd, f) => { f.units = upd.units; });
             inv.orders.push(order);
             inv.bills.push(newBill);
-            if (order._reorderBulkIdx !== undefined && _fbsReorderSoldEntries[order._reorderBulkIdx]) {
-              _fbsReorderSoldEntries[order._reorderBulkIdx].billed = true;
-              _renderReorderSoldPanel();
+            if (order._reorderFeltId) {
+              _clearReorderSoldFelt(order._reorderFeltId);
             }
             renderAll();
+            renderPurchaseInventory();
             renderBills();
             _markActiveRequestProcessed();
             renderPreviewFoot(true, order, window._billCompany, pendingMeta);
@@ -9656,7 +9637,7 @@
               delete orderPayload._billBase64;
               delete orderPayload._challanBase64;
               delete orderPayload._inventoryApplied;
-              delete orderPayload._reorderBulkIdx;
+              delete orderPayload._reorderFeltId;
               const savedOrder = await api.createOrder(orderPayload);
               if (savedOrder) Object.assign(order, savedOrder);
               await Promise.all([
@@ -10388,20 +10369,6 @@
               </tr>
             </thead>
             <tbody id="fbsPreviewBody"></tbody>
-          </table>
-        </div>
-
-        <div id="fbsReorderSoldPanel" class="tbl-scroll" style="display:none;max-height:240px;overflow-y:auto;border:1px solid var(--g200);border-radius:6px;" tabindex="0" role="region" aria-label="Reorder sold items invoice list">
-          <table style="width:100%;font-size:12px;border-collapse:collapse;">
-            <thead style="position:sticky;top:0;background:var(--g100);">
-              <tr>
-                <th style="padding:5px 8px;text-align:left;">Code</th>
-                <th style="padding:5px 8px;text-align:left;">Dimensions</th>
-                <th style="padding:5px 8px;text-align:left;">Client / Date</th>
-                <th style="padding:5px 8px;text-align:right;">Invoice</th>
-              </tr>
-            </thead>
-            <tbody id="fbsReorderSoldBody"></tbody>
           </table>
         </div>
         <div class="err-box" id="fbsErr"></div>
