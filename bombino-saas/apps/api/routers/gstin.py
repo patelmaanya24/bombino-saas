@@ -102,7 +102,7 @@ def _normalize_provider_response(provider: str, gstin: str, raw: dict[str, Any],
     elif provider == "gstinapi":
         if raw.get("error") or raw.get("success") is False:
             raise HTTPException(status_code=404, detail=str(raw.get("message") or raw.get("error") or "GSTIN not found"))
-        info = raw.get("data") or raw.get("taxpayerInfo") or (raw if (raw.get("lgnm") or raw.get("tradeNam")) else {})
+        info = raw.get("data") or raw.get("taxpayerInfo") or (raw if (raw.get("lgnm") or raw.get("tradeNam") or raw.get("legal_name") or raw.get("trade_name")) else {})
     else:
         # gstincheck / default structure
         if raw.get("flag") is False:
@@ -112,12 +112,25 @@ def _normalize_provider_response(provider: str, gstin: str, raw: dict[str, Any],
     if not isinstance(info, dict) or not info:
         raise HTTPException(status_code=404, detail="No taxpayer details returned for this GSTIN")
 
-    legal_name = str(info.get("lgnm") or "").strip()
-    trade_name = str(info.get("tradeNam") or info.get("tradeName") or "").strip()
-    address = _format_address(info.get("pradr"))
+    legal_name = str(info.get("lgnm") or info.get("legal_name") or info.get("legalName") or "").strip()
+    trade_name = str(info.get("tradeNam") or info.get("tradeName") or info.get("trade_name") or "").strip()
     pradr_addr = info.get("pradr", {}).get("addr", {}) if isinstance(info.get("pradr"), dict) else {}
-    state = str(pradr_addr.get("stcd") or fallback_state or "").strip().upper()
-    status = str(info.get("sts") or "").strip()
+    address = _format_address(info.get("pradr"))
+    if not address:
+        raw_addr = info.get("address") or info.get("principal_address") or info.get("adr") or ""
+        if isinstance(raw_addr, str) and raw_addr.strip():
+            address = raw_addr.strip()
+            pincode = str(info.get("pincode") or info.get("pncd") or "").strip()
+            if pincode and pincode not in address:
+                address = f"{address}, {pincode}"
+    state = str(
+        (pradr_addr.get("stcd") if isinstance(pradr_addr, dict) else "")
+        or info.get("state")
+        or info.get("stcd")
+        or fallback_state
+        or ""
+    ).strip().upper()
+    status = str(info.get("sts") or info.get("status") or "").strip()
     # Note: public GSTN registries generally do not expose private mobile numbers;
     # capture one if the provider happens to include it.
     phone_candidates = [
@@ -195,7 +208,7 @@ async def lookup_gstin(gstin: str, db: AsyncSession = Depends(get_db)):
             {"g": clean},
         )
         cached = cache_res.first()
-        if cached:
+        if cached and (cached[0] or "").strip() and (cached[0] or "").strip().lower() != "appyflow technologies":
             return {
                 "gstin": clean,
                 "validFormat": True,
@@ -283,39 +296,40 @@ async def lookup_gstin(gstin: str, db: AsyncSession = Depends(get_db)):
 
     normalized = _normalize_provider_response(provider, clean, raw, fallback_state, state_code)
 
-    # 3. Save to gstin_cache so future lookups are instant and cost 0 credits
-    try:
-        await db.execute(
-            text("""
-                INSERT INTO gstin_cache (gstin, name, legal_name, trade_name, address, state, state_code, phone, status, source, updated_at)
-                VALUES (:gstin, :name, :legal_name, :trade_name, :address, :state, :state_code, :phone, :status, :source, now())
-                ON CONFLICT (gstin) DO UPDATE SET
-                    name = EXCLUDED.name,
-                    legal_name = EXCLUDED.legal_name,
-                    trade_name = EXCLUDED.trade_name,
-                    address = EXCLUDED.address,
-                    state = EXCLUDED.state,
-                    state_code = EXCLUDED.state_code,
-                    phone = EXCLUDED.phone,
-                    status = EXCLUDED.status,
-                    source = EXCLUDED.source,
-                    updated_at = now()
-            """),
-            {
-                "gstin": clean,
-                "name": normalized["name"],
-                "legal_name": normalized["legalName"],
-                "trade_name": normalized["tradeName"],
-                "address": normalized["address"],
-                "state": normalized["state"],
-                "state_code": normalized["stateCode"],
-                "phone": normalized.get("phone", ""),
-                "status": normalized["status"],
-                "source": provider,
-            },
-        )
-        await db.commit()
-    except Exception:
-        pass
+    # 3. Save to gstin_cache only when a real business name was returned
+    if normalized.get("name") and normalized["name"].strip().lower() != "appyflow technologies":
+        try:
+            await db.execute(
+                text("""
+                    INSERT INTO gstin_cache (gstin, name, legal_name, trade_name, address, state, state_code, phone, status, source, updated_at)
+                    VALUES (:gstin, :name, :legal_name, :trade_name, :address, :state, :state_code, :phone, :status, :source, now())
+                    ON CONFLICT (gstin) DO UPDATE SET
+                        name = EXCLUDED.name,
+                        legal_name = EXCLUDED.legal_name,
+                        trade_name = EXCLUDED.trade_name,
+                        address = EXCLUDED.address,
+                        state = EXCLUDED.state,
+                        state_code = EXCLUDED.state_code,
+                        phone = EXCLUDED.phone,
+                        status = EXCLUDED.status,
+                        source = EXCLUDED.source,
+                        updated_at = now()
+                """),
+                {
+                    "gstin": clean,
+                    "name": normalized["name"],
+                    "legal_name": normalized["legalName"],
+                    "trade_name": normalized["tradeName"],
+                    "address": normalized["address"],
+                    "state": normalized["state"],
+                    "state_code": normalized["stateCode"],
+                    "phone": normalized.get("phone", ""),
+                    "status": normalized["status"],
+                    "source": provider,
+                },
+            )
+            await db.commit()
+        except Exception:
+            pass
 
     return normalized

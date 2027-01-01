@@ -260,6 +260,30 @@ class TestNewEndpointsAndValidation(unittest.TestCase):
         self.assertEqual(norm["state"], "GUJARAT")
         self.assertIn("Surat", norm["address"])
 
+        # gstinapi.in normalized snake_case response schema
+        norm2 = gstin_router._normalize_provider_response(
+            "gstinapi",
+            "27AAACR5055K1Z7",
+            {
+                "success": True,
+                "data": {
+                    "legal_name": "RELIANCE INDUSTRIES LIMITED",
+                    "trade_name": "RELIANCE",
+                    "status": "Active",
+                    "address": "Maker Chambers IV, Nariman Point, Mumbai",
+                    "pincode": "400021",
+                    "state": "Maharashtra",
+                },
+            },
+            "MAHARASHTRA",
+            "27",
+        )
+        self.assertEqual(norm2["name"], "RELIANCE")
+        self.assertEqual(norm2["legalName"], "RELIANCE INDUSTRIES LIMITED")
+        self.assertEqual(norm2["status"], "Active")
+        self.assertEqual(norm2["address"], "Maker Chambers IV, Nariman Point, Mumbai, 400021")
+        self.assertEqual(norm2["state"], "MAHARASHTRA")
+
     def test_update_notification_status_and_payload(self) -> None:
         from unittest.mock import MagicMock
         from models import Notification
