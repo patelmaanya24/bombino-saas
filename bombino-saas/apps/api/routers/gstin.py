@@ -227,17 +227,20 @@ async def lookup_gstin(gstin: str, db: AsyncSession = Depends(get_db)):
         }
 
     provider = (settings.GST_API_PROVIDER or "gstincheck").strip().lower()
-    if provider == "custom" and settings.GST_API_URL:
-        url = settings.GST_API_URL.format(key=api_key, gstin=clean)
-    elif provider == "appyflow":
-        url = f"https://appyflow.in/api/verifyGST?gstNo={clean}&key_secret={api_key}"
-    else:
-        provider = "gstincheck"
-        url = f"https://sheet.gstincheck.co.in/check/{api_key}/{clean}"
-
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(6.0, connect=3.0)) as client:
-            resp = await client.get(url)
+            if provider == "custom" and settings.GST_API_URL:
+                url = settings.GST_API_URL.format(key=api_key, gstin=clean)
+                resp = await client.get(url)
+            elif provider == "appyflow":
+                resp = await client.post(
+                    "https://appyflow.in/api/verifyGST",
+                    json={"key_secret": api_key, "gstNo": clean},
+                )
+            else:
+                provider = "gstincheck"
+                url = f"https://sheet.gstincheck.co.in/check/{api_key}/{clean}"
+                resp = await client.get(url)
     except httpx.RequestError:
         return {
             "gstin": clean,
