@@ -99,6 +99,10 @@ def _normalize_provider_response(provider: str, gstin: str, raw: dict[str, Any],
         if raw.get("error"):
             raise HTTPException(status_code=404, detail=raw.get("message") or "GSTIN not found")
         info = raw.get("taxpayerInfo") or raw.get("data") or {}
+    elif provider == "gstinapi":
+        if raw.get("error") or raw.get("success") is False:
+            raise HTTPException(status_code=404, detail=str(raw.get("message") or raw.get("error") or "GSTIN not found"))
+        info = raw.get("data") or raw.get("taxpayerInfo") or (raw if (raw.get("lgnm") or raw.get("tradeNam")) else {})
     else:
         # gstincheck / default structure
         if raw.get("flag") is False:
@@ -237,6 +241,11 @@ async def lookup_gstin(gstin: str, db: AsyncSession = Depends(get_db)):
                     "https://appyflow.in/api/verifyGST",
                     json={"key_secret": api_key, "gstNo": clean},
                 )
+            elif provider == "gstinapi":
+                resp = await client.get(
+                    f"https://www.gstinapi.in/v1/gstin/{clean}",
+                    headers={"x-api-key": api_key},
+                )
             else:
                 provider = "gstincheck"
                 url = f"https://sheet.gstincheck.co.in/check/{api_key}/{clean}"
@@ -258,7 +267,14 @@ async def lookup_gstin(gstin: str, db: AsyncSession = Depends(get_db)):
         }
 
     if resp.status_code >= 400:
-        raise HTTPException(status_code=502, detail=f"GST verification provider returned HTTP {resp.status_code}")
+        detail = f"GST verification provider returned HTTP {resp.status_code}"
+        try:
+            err_body = resp.json()
+            if isinstance(err_body, dict):
+                detail = str(err_body.get("message") or err_body.get("detail") or err_body.get("error") or detail)
+        except Exception:
+            pass
+        raise HTTPException(status_code=502, detail=detail)
 
     try:
         raw = resp.json()

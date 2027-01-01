@@ -240,6 +240,26 @@ class TestNewEndpointsAndValidation(unittest.TestCase):
         finally:
             config.settings.GST_API_KEY = orig_key
 
+        import routers.gstin as gstin_router
+        norm = gstin_router._normalize_provider_response(
+            "gstinapi",
+            "24AAWPP4999H1ZQ",
+            {
+                "error": False,
+                "data": {
+                    "lgnm": "TEST ENTERPRISE",
+                    "tradeNam": "TEST TRADE",
+                    "sts": "Active",
+                    "pradr": {"addr": {"bno": "12", "st": "Ring Rd", "dst": "Surat", "stcd": "Gujarat", "pncd": "395002"}},
+                },
+            },
+            "GUJARAT",
+            "24",
+        )
+        self.assertEqual(norm["name"], "TEST TRADE")
+        self.assertEqual(norm["state"], "GUJARAT")
+        self.assertIn("Surat", norm["address"])
+
     def test_update_notification_status_and_payload(self) -> None:
         from unittest.mock import MagicMock
         from models import Notification
