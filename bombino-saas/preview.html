@@ -2532,12 +2532,6 @@
               <option value="sold-out">Sold / Used Out</option>
             </select>
           </label>
-          <label>View:
-            <select id="piFilterView" onchange="renderPurchaseInventory()">
-              <option value="flat">Flat</option>
-              <option value="lot">Lot-wise</option>
-            </select>
-          </label>
           <input type="search" class="finp" id="piSearch" placeholder="Search code, dimensions, lot, product..." oninput="renderPurchaseInventory()" style="min-width:200px;max-width:280px;padding:5px 10px;font-size:12px;background:#fff;">
           <div style="margin-left:auto; font-size:12px; color:var(--g500); display:flex; align-items:center; gap:10px">
             <span class="pi-pill in-stock">In Stock</span>
@@ -4214,7 +4208,7 @@
       const company  = (document.getElementById('piFilterCompany')  || {}).value || '';
       const category = (document.getElementById('piFilterCategory') || {}).value || '';
       const status   = (document.getElementById('piFilterStatus')   || {}).value || '';
-      const view     = (document.getElementById('piFilterView')     || {}).value || 'flat';
+      const view     = 'lot';
 
       const showRolls = !category || category === 'Roll';
       const showFelts = !category || category === 'Felt';
@@ -5251,11 +5245,20 @@
       if (esm) esm.addEventListener('click', e => { if (e.target === esm) closeEditSizeModal(); });
     });
 
+    function _getOrderDisplayDate(o) {
+      return (o && o.docFields && String(o.docFields.i_invoiceDate || '').trim()) || (o && o.date) || '';
+    }
+
+    function _getBillDisplayDate(b) {
+      const ord = (b && b.orderId) ? inv.orders.find(o => o.id === b.orderId) : null;
+      return (ord ? _getOrderDisplayDate(ord) : '') || (b && b.date) || '';
+    }
+
     function renderOrders() {
       const b = document.getElementById('ordersBody');
       const oq = (document.getElementById('ordersSearch')?.value || '').trim().toLowerCase();
       const ordersList = oq
-        ? inv.orders.filter(o => `${o.id} ${o.customer || ''} ${o.address || ''} ${o.state || ''} ${o.gstin || ''} ${o.type || ''} ${o.code || ''} ${o.status || ''} ${o.date || ''} ${(o.items || []).map(it => it.code || '').join(' ')}`.toLowerCase().includes(oq))
+        ? inv.orders.filter(o => `${o.id} ${o.customer || ''} ${o.address || ''} ${o.state || ''} ${o.gstin || ''} ${o.type || ''} ${o.code || ''} ${o.status || ''} ${_getOrderDisplayDate(o)} ${o.date || ''} ${(o.items || []).map(it => it.code || '').join(' ')}`.toLowerCase().includes(oq))
         : inv.orders;
       if (!ordersList.length) { b.innerHTML = `<tr><td class="empty-td" colspan="10">${oq ? 'No orders match your search' : 'No orders yet'}</td></tr>`; return; }
       const cl = { TL: 'Top-Left', TR: 'Top-Right', BL: 'Bottom-Left', BR: 'Bottom-Right' };
@@ -5292,7 +5295,7 @@
       <td style="font-size:12px">${corner}</td>
       <td class="dim-mono">${price}</td>
       <td><span class="badge ${statusClass}">${_escHtml(o.status || '')}</span></td>
-      <td style="font-size:12px;color:#777">${_escHtml(o.date || '')}</td>
+      <td style="font-size:12px;color:#777">${_escHtml(_getOrderDisplayDate(o))}</td>
       <td style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">
         ${approveBtn}${fulfilBtn}${reverseBtn}
         <button type="button" class="btn-eye" style="padding:4px 8px;font-size:11px;border:1px solid var(--g300);border-radius:4px;" onclick="openEditOrderModal('${_escHtml(o.id)}')" title="Edit Order / Invoice">&#9998; Edit</button>
@@ -5310,7 +5313,7 @@
       if (!o) return;
       _editOrderId = o.id;
       document.getElementById('eoId').value = o.id;
-      document.getElementById('eoDate').value = o.date || '';
+      document.getElementById('eoDate').value = _getOrderDisplayDate(o);
       document.getElementById('eoCompany').value = (o.company === 'TKB Impex') ? 'TKB Impex' : 'Bombino';
       document.getElementById('eoType').value = o.type === 'Felt' ? 'Felt' : 'Roll';
       document.getElementById('eoStatus').value = o.status || 'PENDING';
@@ -5442,6 +5445,9 @@
       if (payload.type === 'Roll' && payload.y && payload.x) {
         payload.ratePerSqm = totalPrice / (payload.y * payload.x);
       }
+      if (payload.date && (o.docFields || {}).i_invoiceDate !== undefined) {
+        payload.docFields = { ...(o.docFields || {}), i_invoiceDate: payload.date };
+      }
 
       const btn = document.getElementById('eoSaveBtn');
       btn.disabled = true;
@@ -5565,7 +5571,7 @@
       const newBill = {
         id: billId, type: o.type, customer: o.customer, address: o.address,
         code: billCode, y: billY, x: billX, ratePerSqm: billRate, units: billUnits,
-        totalPrice: o.totalPrice || 0, date: o.date, orderId: o.id
+        totalPrice: o.totalPrice || 0, date: _getOrderDisplayDate(o), orderId: o.id
       };
 
       return { items, rollUpdates, feltUpdates, newBill };
@@ -7923,7 +7929,7 @@
       const view = document.getElementById('billsView')?.value || 'flat';
       const bq = (document.getElementById('billsSearch')?.value || '').trim().toLowerCase();
 
-      const matchBill = b => !bq || `${b.id} ${b.type || ''} ${b.customer || ''} ${b.address || ''} ${b.code || ''} ${b.orderId || ''} ${b.date || ''}`.toLowerCase().includes(bq);
+      const matchBill = b => !bq || `${b.id} ${b.type || ''} ${b.customer || ''} ${b.address || ''} ${b.code || ''} ${b.orderId || ''} ${_getBillDisplayDate(b)} ${b.date || ''}`.toLowerCase().includes(bq);
       const rollBills = inv.bills.filter(b => b.type === 'Roll' && matchBill(b));
       const feltBills = inv.bills.filter(b => b.type === 'Felt' && matchBill(b));
       const allFiltered = inv.bills.filter(matchBill);
@@ -7948,7 +7954,7 @@
     <td class="dim-mono">${b.y != null && b.x != null ? `${b.y}\u00d7${b.x}m` : '&mdash;'}</td>
     <td class="dim-mono">&#8377;${(b.ratePerSqm || 0).toFixed(2)}</td>
     <td class="dim-mono"><strong>&#8377;${(b.totalPrice || 0).toFixed(2)}</strong></td>
-    <td style="font-size:11px;color:#777">${_escHtml(b.date || '')}</td>
+    <td style="font-size:11px;color:#777">${_escHtml(_getBillDisplayDate(b))}</td>
     <td>${actionsHtml(b)}</td>
   </tr>`).join('') : `<tr><td class="empty-td" colspan="8">${bq ? 'No roll bills match your search' : 'No roll bills yet'}</td></tr>`;
 
@@ -7958,7 +7964,7 @@
     <td class="dim-mono">${_escHtml(b.code || '') || '&mdash;'}</td>
     <td class="dim-mono">${b.units || 1}</td>
     <td class="dim-mono"><strong>&#8377;${(b.totalPrice || 0).toFixed(2)}</strong></td>
-    <td style="font-size:11px;color:#777">${_escHtml(b.date || '')}</td>
+    <td style="font-size:11px;color:#777">${_escHtml(_getBillDisplayDate(b))}</td>
     <td>${actionsHtml(b)}</td>
   </tr>`).join('') : `<tr><td class="empty-td" colspan="7">${bq ? 'No felt bills match your search' : 'No felt bills yet'}</td></tr>`;
 
@@ -9261,7 +9267,7 @@
             ${inputsHtml}
           </div>
           <div style="margin-top:8px; display:flex; gap:6px;">
-            <button type="submit" style="background:var(--g900); color:#fff; border:none; padding:5px 14px; border-radius:4px; font-size:12px; cursor:pointer;">&#8635; Update &amp; Regenerate</button>
+            <button type="submit" style="background:#fff; color:#111; border:1.5px solid #111; padding:5px 14px; border-radius:4px; font-size:12px; font-weight:700; cursor:pointer;">&#8635; Update &amp; Regenerate</button>
             <button type="button" onclick="resetDocFields()" style="background:none; border:1px solid var(--g400); padding:5px 10px; border-radius:4px; font-size:12px; cursor:pointer; color:var(--g600);">Reset Defaults</button>
           </div>
         </form>
@@ -9274,6 +9280,11 @@
       const isQuotation = !!(meta && meta.isQuotation);
       if (!order) return;
       order.docFields = overrides ? { ...overrides } : {};
+      const newInvDate = (!isQuotation && overrides && overrides.i_invoiceDate) ? String(overrides.i_invoiceDate).trim() : '';
+      if (newInvDate) {
+        order.date = newInvDate;
+        inv.bills.forEach(b => { if (b.orderId === order.id) b.date = newInvDate; });
+      }
       if (meta.quotData) meta.quotData.docFields = order.docFields;
       if (isQuotation && order.id) {
         api.updateQuotation(order.id, { docFields: order.docFields }).catch(err => {
@@ -9281,7 +9292,10 @@
           showApiError('Failed to save quotation fields: ' + err.message);
         });
       } else if (!(meta && meta.pending) && order.id && inv.orders.some(o => o.id === order.id)) {
-        api.updateOrder(order.id, { docFields: order.docFields }).catch(err => {
+        const patch = { docFields: order.docFields, ...(newInvDate ? { date: newInvDate } : {}) };
+        renderOrders();
+        renderBills();
+        api.updateOrder(order.id, patch).catch(err => {
           console.error('Failed to save invoice fields:', err);
           showApiError('Failed to save invoice fields: ' + err.message);
         });
@@ -9528,7 +9542,7 @@
             </div>
           </div>
           <div style="margin-top:8px; display:flex; gap:6px;">
-            <button onclick="applyConsigneeAndRegen()" style="background:var(--g900); color:#fff; border:none; padding:5px 14px; border-radius:4px; font-size:12px; cursor:pointer;">&#8635; Update &amp; Regenerate</button>
+            <button onclick="applyConsigneeAndRegen()" style="background:#fff; color:#111; border:1.5px solid #111; padding:5px 14px; border-radius:4px; font-size:12px; font-weight:700; cursor:pointer;">&#8635; Update &amp; Regenerate</button>
             <button onclick="resetConsignee()" style="background:none; border:1px solid var(--g400); padding:5px 10px; border-radius:4px; font-size:12px; cursor:pointer; color:var(--g600);">Reset to Same</button>
           </div>
         </div>

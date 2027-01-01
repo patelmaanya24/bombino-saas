@@ -213,6 +213,14 @@ class TestNewEndpointsAndValidation(unittest.TestCase):
         self.assertEqual(body["company"], "TKB Impex")
         self.assertEqual(body["code"], "2400mm x 1200mm")
 
+        # Updating docFields.i_invoiceDate syncs order.date to match the bill date
+        resp2 = client.patch(
+            "/api/v1/orders/ord-test",
+            json={"docFields": {"i_invoiceDate": "02-12-26"}},
+        )
+        self.assertEqual(resp2.status_code, 200)
+        self.assertEqual(resp2.json()["date"], "02-12-26")
+
     def test_gstin_lookup_validation_and_state_fallback(self) -> None:
         client = TestClient(main.app)
         bad = client.get("/api/v1/gstin/INVALID123")

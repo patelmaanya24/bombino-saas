@@ -150,6 +150,7 @@ def _normalize_order_row(o: dict) -> dict:
     first = items[0] if items else {}
     code = o.get("code") or (", ".join(it.get("code", "") for it in items if it.get("code")) or None)
     merged = dict(extra)
+    inv_date = str(((extra.get("docFields") or {}).get("i_invoiceDate") or "")).strip()
     merged.update({
         "id": o["id"],
         "type": o["type"],
@@ -170,7 +171,7 @@ def _normalize_order_row(o: dict) -> dict:
         "ratePerSqm": o["ratePerSqm"] if o.get("ratePerSqm") is not None else first.get("ratePerSqm"),
         "totalPrice": float(o.get("totalPrice") or 0),
         "productId": o.get("productId"),
-        "date": o.get("date"),
+        "date": inv_date or o.get("date"),
         "reversed": bool(o.get("reversed")),
     })
     return merged

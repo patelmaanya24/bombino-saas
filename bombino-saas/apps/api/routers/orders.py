@@ -1,11 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, update
 from datetime import datetime, timezone
 import uuid
 
 from database import get_db
-from models import Order
+from models import Order, Bill
 
 router = APIRouter()
 
@@ -23,6 +23,7 @@ def _serialize_order(o: Order) -> dict:
     first = items[0] if items else {}
     code = o.code or (", ".join(it.get("code", "") for it in items if it.get("code")) or None)
     data = {k: v for k, v in (o.extra_data or {}).items() if k not in _TRANSIENT_KEYS}
+    inv_date = str(((o.extra_data or {}).get("docFields") or {}).get("i_invoiceDate") or "").strip()
     data.update({
         "id": o.id,
         "type": o.type,
@@ -43,7 +44,7 @@ def _serialize_order(o: Order) -> dict:
         "ratePerSqm": o.rate_per_sqm if o.rate_per_sqm is not None else first.get("ratePerSqm"),
         "totalPrice": float(o.total_price or 0),
         "productId": o.product_id,
-        "date": o.date,
+        "date": inv_date or o.date,
         "reversed": bool(o.reversed),
     })
     return data
@@ -59,6 +60,7 @@ async def list_orders(db: AsyncSession = Depends(get_db)):
 async def create_order(request: Request, db: AsyncSession = Depends(get_db)):
     payload = await request.json()
     extra = {k: v for k, v in payload.items() if k not in _CORE_KEYS and k not in _TRANSIENT_KEYS}
+    inv_date = str(((extra.get("docFields") or {}).get("i_invoiceDate") or "")).strip()
     order = Order(
         id=str(payload.get("id") or uuid.uuid4()),
         type=payload.get("type", "Roll"),
@@ -79,7 +81,7 @@ async def create_order(request: Request, db: AsyncSession = Depends(get_db)):
         rate_per_sqm=payload.get("ratePerSqm"),
         total_price=float(payload.get("totalPrice") or 0),
         product_id=payload.get("productId"),
-        date=payload.get("date"),
+        date=inv_date or payload.get("date"),
         reversed=bool(payload.get("reversed", False)),
         extra_data=extra,
     )
@@ -150,7 +152,23 @@ async def update_order(order_id: str, request: Request, db: AsyncSession = Depen
     for k, v in payload.items():
         if k not in _CORE_KEYS and k not in _TRANSIENT_KEYS:
             extra[k] = v
+
+    # Keep order.date, docFields.i_invoiceDate, and linked Bill.date synchronized
+    doc_fields = dict(extra.get("docFields") or {})
+    inv_date = str(doc_fields.get("i_invoiceDate") or "").strip()
+    if "docFields" in payload and inv_date:
+        order.date = inv_date
+    elif "date" in payload and payload["date"]:
+        clean_date = str(payload["date"]).strip()
+        if doc_fields or "docFields" in extra:
+            doc_fields["i_invoiceDate"] = clean_date
+            extra["docFields"] = doc_fields
+
     order.extra_data = extra
+
+    synced_date = str(inv_date or order.date or "").strip()
+    if synced_date and ("date" in payload or ("docFields" in payload and inv_date)):
+        await db.execute(update(Bill).where(Bill.order_id == order_id).values(date=synced_date))
 
     await db.commit()
     await db.refresh(order)
