@@ -4963,19 +4963,19 @@
         }
       }
 
-      // Stage this sold-out felt piece with skipInventoryDeduction=true (does not subtract units)
-      const pName = felt.productId ? getProductLabel(felt.productId) : '';
-      pendingOrderItems = [{
-        type: 'Felt',
-        itemId: felt.id,
-        code: felt.code,
-        units: 1,
-        totalPrice: Number(entry.price) || 0,
-        company: felt.company,
-        prodId: felt.productId || 'P16',
-        skipInventoryDeduction: true,
-        ...(pName ? { description: `${pName} (${felt.code})` } : {}),
-      }];
+      // Pre-fill "Add Item to Bill" fields instead of pre-adding with ₹0
+      _populateOrderItemsDropdown('Felt');
+      const oItemSel = document.getElementById('oItem');
+      if (oItemSel) {
+        oItemSel.value = felt.id;
+        onOrderItemChange();
+      }
+      document.getElementById('oUnits').value = '1';
+      const priceEl = document.getElementById('oPrice');
+      if (priceEl) {
+        priceEl.value = (entry.price && Number(entry.price) > 0) ? String(entry.price) : '';
+        setTimeout(() => priceEl.focus(), 120);
+      }
       document.getElementById('oGenBill').checked = true;
       renderPendingItems();
     }
@@ -5835,6 +5835,10 @@
     }
 
     async function sendOrderToOffice() {
+      if ((currentUser.role || '').toLowerCase() !== 'owner') {
+        alert('Only the Owner account can send order requests to Office.');
+        return;
+      }
       const errEl = document.getElementById('orderErr');
       const showErr = m => { errEl.textContent = m; errEl.style.display = 'block'; };
       errEl.style.display = 'none';
@@ -6341,13 +6345,30 @@
       } else {
         const felt = inv.felts.find(f => f.id === itemId);
         const units = parseInt(document.getElementById('oUnits').value) || 1;
+        const isReorderFelt = Boolean(window._reorderInvoiceCtx && window._reorderInvoiceCtx.feltId === itemId);
         // Check units including already-staged
         const stagedUnits = pendingOrderItems.filter(it => it.type === 'Felt' && it.itemId === itemId).reduce((s, it) => s + it.units, 0);
-        if (units + stagedUnits > felt.units) return showErr(`Not enough units. Have ${felt.units}, staged ${stagedUnits}, requesting ${units}.`);
-        totalPrice = parseFloat(document.getElementById('oPrice').value) || 0;
+        if (isReorderFelt) {
+          if (units < 1 || units + stagedUnits > 1) return showErr('This reordered felt piece is already 1 unit.');
+        } else if (units + stagedUnits > felt.units) {
+          return showErr(`Not enough units. Have ${felt.units}, staged ${stagedUnits}, requesting ${units}.`);
+        }
+        const rawRate = document.getElementById('oPrice').value;
+        totalPrice = parseFloat(rawRate) || 0;
+        if (totalPrice < 0) return showErr('Total rate cannot be negative.');
         const oDescElF = document.getElementById('oItemDesc');
         const customDescF = oDescElF ? oDescElF.value.trim() : '';
-        pendingOrderItems.push({ type: 'Felt', itemId, code: felt.code, units, totalPrice, company: felt.company, ...(customDescF ? { description: customDescF } : {}) });
+        pendingOrderItems.push({
+          type: 'Felt',
+          itemId,
+          code: felt.code,
+          units,
+          totalPrice,
+          company: felt.company,
+          ...(felt.productId ? { prodId: felt.productId } : {}),
+          ...(isReorderFelt ? { skipInventoryDeduction: true } : {}),
+          ...(customDescF ? { description: customDescF } : {}),
+        });
         onBillCompanyChange(); // refresh mismatch warning
       }
 
@@ -6374,7 +6395,8 @@
       sel.innerHTML = '<option value="">-- Select ' + (t === 'Felt' ? 'Felt (Dimensions)' : t) + ' --</option>';
       let list = (t === 'Roll' ? inv.rolls : inv.felts).filter(it => {
         if (t === 'Roll' && getRemY(it) < 0.01) return false;
-        if (t === 'Felt' && (it.units || 0) <= 0) return false;
+        const isReorderMatch = Boolean(t === 'Felt' && window._reorderInvoiceCtx && window._reorderInvoiceCtx.feltId === it.id);
+        if (t === 'Felt' && (it.units || 0) <= 0 && !isReorderMatch) return false;
         if (!q) return true;
         const pName = getProductLabel(it.productId);
         const pHsn = getProductHsn(it.productId);
@@ -6383,7 +6405,8 @@
       if (t === 'Felt') list = _sortFeltsByCode(list);
       list.forEach(it => {
         const pName = it.productId ? ` — ${getProductLabel(it.productId)}` : '';
-        const rem = t === 'Roll' ? ` (${getRemY(it).toFixed(1)}m rem)` : ` (${it.units || 0} units)`;
+        const isReorderMatch = Boolean(t === 'Felt' && window._reorderInvoiceCtx && window._reorderInvoiceCtx.feltId === it.id && (it.units || 0) <= 0);
+        const rem = t === 'Roll' ? ` (${getRemY(it).toFixed(1)}m rem)` : (isReorderMatch ? ' (Sold — Reorder)' : ` (${it.units || 0} units)`);
         const codePrefix = (t === 'Felt' && it.feltCode) ? `[${it.feltCode}] ` : '';
         sel.innerHTML += `<option value="${_escHtml(it.id)}">${_escHtml(codePrefix)}${_escHtml(it.code)}${_escHtml(rem)}${_escHtml(pName)}</option>`;
       });
@@ -6406,6 +6429,11 @@
 
     function openOrderModal(itemId, type) {
       window._activeNotifRequestId = null;
+      window._reorderInvoiceCtx = null;
+      const sendOfficeBtn = document.getElementById('oSendToOfficeBtn');
+      if (sendOfficeBtn) {
+        sendOfficeBtn.style.display = ((currentUser.role || '').toLowerCase() === 'owner') ? '' : 'none';
+      }
       oType = type;
       pendingOrderItems = [];
       oSelectedCorner = 'TL';
